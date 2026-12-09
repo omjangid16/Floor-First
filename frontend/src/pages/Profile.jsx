@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { User, Package, Heart, MapPin, Settings, LogOut, ChevronRight } from "lucide-react";
+import { User, Package, Heart, MapPin, Settings, LogOut, ChevronRight, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import profileHeaderBg from "@/assets/profile-header-bg.jpg";
 const profileMenuItems = [{
@@ -63,6 +63,21 @@ const Profile = () => {
 
       {/* Menu items */}
       <div className="px-4 py-4">
+        {user?.role === "admin" && (
+          <Link
+            to="/admin"
+            className="mb-3 flex items-center gap-4 px-5 py-4 bg-foreground text-background rounded-2xl shadow-sm hover:opacity-95 transition-opacity"
+          >
+            <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-accent-foreground" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold">Admin Dashboard</p>
+              <p className="text-xs text-background/70">Manage products, pricing, categories & Excel imports</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-background/70 shrink-0" />
+          </Link>
+        )}
         <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
           {profileMenuItems.map((item, i) => <Link key={item.label} to={item.path} className={`flex items-center gap-4 px-5 py-4 hover:bg-muted/50 active:bg-muted transition-colors ${i < profileMenuItems.length - 1 ? "border-b border-border/50" : ""}`}>
               <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center shrink-0">

@@ -3,14 +3,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { Menu, Search, ShoppingCart, X, Home, Grid3X3, Wrench, Calculator, Compass, Briefcase, BookOpen, Info, Phone, User, ChevronRight } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { motion, AnimatePresence } from "framer-motion";
-import floorFirstLogo from "@/assets/floorfirst_final.svg";
+import floorFirstLogo from "@/assets/floorfirst_logo_final.svg";
 import SearchAutocomplete from "@/components/SearchAutocomplete";
 const menuItems = [{
   label: "Home",
   path: "/",
   icon: Home
 }, {
-  label: "Products",
+  label: "Products",  
   path: "/products",
   icon: Grid3X3
 }, {

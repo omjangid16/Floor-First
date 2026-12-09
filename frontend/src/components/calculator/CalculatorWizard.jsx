@@ -86,7 +86,7 @@ const steps = [{
   label: "Estimate",
   icon: <Ruler className="w-4 h-4" />
 }];
-const areaPresets = [100, 250, 500, 1000, 2000];
+const areaPresets = [20, 50, 100, 250, 500];
 const CalculatorWizard = ({
   onCalculate
 }) => {
@@ -95,8 +95,8 @@ const CalculatorWizard = ({
   const [floorType, setFloorType] = useState("");
   const [selectedDesign, setSelectedDesign] = useState(null);
   const [packageTier, setPackageTier] = useState("");
-  const [area, setArea] = useState(250);
-  const [budget, setBudget] = useState(150);
+  const [area, setArea] = useState(50);
+  const [budget, setBudget] = useState(1600);
   const canNext = () => {
     switch (currentStep) {
       case 1:
@@ -134,6 +134,7 @@ const CalculatorWizard = ({
       packageTier,
       packageName: selectedPkg?.name || packageTier,
       area,
+      unit: "sqm",
       budget
     });
   };
@@ -274,13 +275,13 @@ const CalculatorWizard = ({
                     <label className="text-sm font-body font-semibold text-foreground">Area</label>
                     <div className="flex items-baseline gap-1">
                       <span className="text-2xl font-display font-bold text-accent">{area}</span>
-                      <span className="text-xs font-body text-muted-foreground">sqft</span>
+                      <span className="text-xs font-body text-muted-foreground">sqm</span>
                     </div>
                   </div>
 
-                  <input type="range" min="50" max="5000" value={area} onChange={e => setArea(Number(e.target.value))} className="w-full accent-[hsl(var(--accent))] h-2 rounded-full appearance-none bg-border cursor-pointer" />
+                  <input type="range" min="20" max="500" step="5" value={area} onChange={e => setArea(Number(e.target.value))} className="w-full accent-[hsl(var(--accent))] h-2 rounded-full appearance-none bg-border cursor-pointer" />
                   <div className="flex justify-between text-[10px] text-muted-foreground font-body">
-                    <span>50 sqft</span><span>5,000 sqft</span>
+                    <span>20 sqm</span><span>500 sqm</span>
                   </div>
 
                   {/* Quick presets */}
@@ -294,16 +295,16 @@ const CalculatorWizard = ({
                 {/* Budget */}
                 <div className="bg-card rounded-2xl border border-border p-5 shadow-luxury space-y-4">
                   <div className="flex items-center justify-between">
-                    <label className="text-sm font-body font-semibold text-foreground">Budget per sqft</label>
+                    <label className="text-sm font-body font-semibold text-foreground">Budget per sqm</label>
                     <div className="flex items-baseline gap-1">
                       <span className="text-xs font-body text-muted-foreground">AED</span>
                       <span className="text-2xl font-display font-bold text-accent">{budget}</span>
                     </div>
                   </div>
 
-                  <input type="range" min="50" max="800" step="10" value={budget} onChange={e => setBudget(Number(e.target.value))} className="w-full accent-[hsl(var(--accent))] h-2 rounded-full appearance-none bg-border cursor-pointer" />
+                  <input type="range" min="500" max="8500" step="100" value={budget} onChange={e => setBudget(Number(e.target.value))} className="w-full accent-[hsl(var(--accent))] h-2 rounded-full appearance-none bg-border cursor-pointer" />
                   <div className="flex justify-between text-[10px] text-muted-foreground font-body">
-                    <span>AED 50</span><span>AED 800</span>
+                    <span>AED 500</span><span>AED 8,500</span>
                   </div>
                 </div>
               </div>}

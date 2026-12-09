@@ -1,27 +1,9 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { DollarSign, Wrench, Clock, TrendingUp, ArrowRight, ShoppingCart, FileText, MessageCircle, Calendar } from "lucide-react";
-import { products, flooringTypes } from "@/data/products";
 import { packageTiers } from "@/data/packageTiers";
 import { useCart } from "@/contexts/CartContext";
-import typeTile from "@/assets/type-tile.jpg";
-import typeStone from "@/assets/type-stone.jpg";
-import typeWood from "@/assets/type-wood.jpg";
-import typeVinyl from "@/assets/type-vinyl.jpg";
-import typeResin from "@/assets/type-resin.jpg";
-import typeCarpet from "@/assets/type-carpet.jpg";
-import typeOutdoor from "@/assets/type-outdoor.jpg";
-import typeRubber from "@/assets/type-rubber.jpg";
-const typeImages = {
-  tile: typeTile,
-  stone: typeStone,
-  wood: typeWood,
-  vinyl: typeVinyl,
-  resin: typeResin,
-  carpet: typeCarpet,
-  outdoor: typeOutdoor,
-  rubber: typeRubber
-};
+import { useProductsQuery, resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
 const basePricePerSqft = {
   tile: 140,
   stone: 320,
@@ -47,19 +29,35 @@ const CalculatorResults = ({
     packageTier,
     packageName,
     area,
+    unit = "sqft",
     budget
   } = inputs;
+  const isSqm = unit === "sqm";
+  const areaSqft = isSqm ? area * 10.7639 : area;
   const pkg = packageTiers.find(p => p.id === packageTier);
   const priceMultiplier = pkg?.priceMultiplier || 1;
   const basePrice = basePricePerSqft[floorType] || 150;
-  const materialCost = area * basePrice * priceMultiplier;
-  const installCost = area * (packageTier === "luxury" ? 40 : packageTier === "premium" ? 30 : packageTier === "standard" ? 25 : 15);
+  const materialCost = areaSqft * basePrice * priceMultiplier;
+  const installCost = Math.round(areaSqft * (packageTier === "luxury" ? 40 : packageTier === "premium" ? 30 : packageTier === "standard" ? 25 : 15));
   const totalLow = Math.round(materialCost * 0.9) + installCost;
   const totalHigh = Math.round(materialCost * 1.1) + installCost;
-  const timelineDays = Math.ceil(area / (packageTier === "luxury" ? 25 : packageTier === "premium" ? 35 : 45));
+  const timelineDays = Math.ceil(areaSqft / (packageTier === "luxury" ? 25 : packageTier === "premium" ? 35 : 45));
 
-  // Get recommended products
-  const recommended = products.filter(p => p.type === floorType).sort((a, b) => Math.abs(a.pricePerSqft - budget) - Math.abs(b.pricePerSqft - budget)).slice(0, 4);
+  // Get recommended products from MongoDB
+  const { data: catalogData } = useProductsQuery({ type: floorType, inStock: "true", limit: 24 });
+  const catalogList = Array.isArray(catalogData) ? catalogData : catalogData?.products || [];
+  const toUnitBudgetPrice = p => {
+    const raw = p.sellingPrice ?? p.pricePerSqft ?? 0;
+    if (!isSqm) return raw;
+    return p.pricingUnit === "sqm" ? raw : raw * 10.7639;
+  };
+  const recommended = [...catalogList]
+    .sort(
+      (a, b) =>
+        Math.abs(toUnitBudgetPrice(a) - budget) -
+        Math.abs(toUnitBudgetPrice(b) - budget)
+    )
+    .slice(0, 4);
   return <motion.div initial={{
     opacity: 0,
     y: 20
@@ -87,10 +85,10 @@ const CalculatorResults = ({
           value: packageName
         }, {
           label: "Area",
-          value: `${area} sqft`
+          value: `${area} ${isSqm ? "sqm" : "sqft"}`
         }, {
           label: "Budget",
-          value: `AED ${budget}/sqft`
+          value: `AED ${budget}/${isSqm ? "sqm" : "sqft"}`
         }].map(item => <div key={item.label} className="bg-secondary rounded-lg px-3 py-2">
               <p className="text-[10px] text-muted-foreground font-body uppercase tracking-wider">{item.label}</p>
               <p className="text-sm font-body font-semibold text-foreground flex items-center gap-1">
@@ -163,7 +161,7 @@ const CalculatorResults = ({
             {recommended.map(product => <div key={product.id} className="bg-card rounded-xl border border-border overflow-hidden shadow-luxury hover-lift group">
                 <Link to={`/products/${product.id}`}>
                   <div className="h-36 overflow-hidden">
-                    <img src={typeImages[product.type] || typeTile} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <img src={resolveProductImage(product)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   </div>
                 </Link>
                 <div className="p-4">
@@ -172,8 +170,10 @@ const CalculatorResults = ({
                   </Link>
                   <p className="text-xs text-muted-foreground font-body mt-1">{product.material} · {product.finish}</p>
                   <div className="flex items-center justify-between mt-3">
-                    <span className="font-display font-bold text-foreground">AED {product.pricePerSqft}/sqft</span>
-                    <button onClick={() => addToCart(product, area, false)} className="p-2 rounded-lg gradient-accent text-accent-foreground hover:opacity-90 transition-opacity">
+                    <span className="font-display font-bold text-foreground">
+                      {formatProductPrice(product).currency} {formatProductPrice(product).price}/{formatProductPrice(product).unit}
+                    </span>
+                    <button onClick={() => addToCart(product, isSqm && product.pricingUnit !== "sqm" ? Math.round(areaSqft) : area, false)} className="p-2 rounded-lg gradient-accent text-accent-foreground hover:opacity-90 transition-opacity">
                       <ShoppingCart className="w-3.5 h-3.5" />
                     </button>
                   </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -16,6 +16,9 @@ const SignIn = () => {
     toast
   } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectParam = searchParams.get("redirect") || "";
+  const safeRedirect = redirectParam.startsWith("/") && !redirectParam.startsWith("//") ? redirectParam : "/profile";
   const {
     signIn,
     signInWithGoogle
@@ -51,7 +54,7 @@ const SignIn = () => {
       title: "Welcome back",
       description: "You're signed in."
     });
-    navigate("/profile");
+    navigate(safeRedirect);
   };
   const handleGoogle = async () => {
     const {

@@ -1,24 +1,24 @@
 import { useState, useRef, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, Minus, Plus, CheckCircle2, Shield, Truck, Award, Phone, MessageCircle, ChevronDown, ChevronUp, HelpCircle, Calendar, Clock, User, Mail, MapPin, Home, Smartphone, Palette, Layers, Ruler, Calculator, ClipboardCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Minus, Plus, CheckCircle2, Shield, Truck, Award, MessageCircle, ChevronDown, ChevronUp, HelpCircle, Calendar, Clock, User, Mail, MapPin, Home, Smartphone, Palette, Layers, Ruler, Calculator } from "lucide-react";
 import { categories } from "@/data/categories";
 import { packageTiers } from "@/data/packageTiers";
 import { getCalculatorConfig } from "@/data/calculatorOptions";
 import { getCategoryShades } from "@/data/categoryShades";
 import { getPatternsByShadeId } from "@/data/segmentData";
 import { getPatternShades } from "@/data/patternShades";
-const SQFT_PRESETS = [100, 250, 500, 1000, 2000];
-const SQFT_MIN = 50;
-const SQFT_MAX = 5000;
-const SQFT_STEP = 50;
-const SQM_MIN = 5;
-const SQM_MAX = 465;
+const SQM_PRESETS = [20, 50, 100, 250, 500];
+const SQM_MIN = 20;
+const SQM_MAX = 500;
 const SQM_STEP = 5;
 const CONVERSION = 10.764;
+const SQFT_MIN = Math.round(SQM_MIN * CONVERSION);
+const SQFT_MAX = Math.round(SQM_MAX * CONVERSION);
+const SQFT_STEP = 50;
 const sqftToSqm = sqft => Math.round(sqft / CONVERSION);
 const sqmToSqft = sqm => Math.round(sqm * CONVERSION);
-const TOTAL_STEPS = 7;
+const TOTAL_STEPS = 6;
 const stepsMeta = [{
   id: 1,
   label: "Type",
@@ -43,10 +43,6 @@ const stepsMeta = [{
   id: 6,
   label: "Schedule",
   icon: <Calendar className="w-4 h-4" />
-}, {
-  id: 7,
-  label: "Confirm",
-  icon: <ClipboardCheck className="w-4 h-4" />
 }];
 
 /* ─── Custom touch-optimized Area Slider ─── */
@@ -135,7 +131,16 @@ const AreaSlider = ({
       </div>
     </div>;
 };
-const clampSqft = val => Math.max(SQFT_MIN, Math.min(SQFT_MAX, Math.round(val)));
+const getLocalTodayIso = () => {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+const MIN_VISIT_TIME = "09:00";
+const MAX_VISIT_TIME = "18:00";
+const clampSqm = val => Math.max(SQM_MIN, Math.min(SQM_MAX, Math.round(val)));
 const WHATSAPP_URL = "https://wa.me/971501234567?text=Hi%2C%20I%20need%20help%20with%20flooring";
 const CategoryCalculator = () => {
   const {
@@ -150,8 +155,8 @@ const CategoryCalculator = () => {
   const [selectedPattern, setSelectedPattern] = useState(null);
   const [selectedShadeOption, setSelectedShadeOption] = useState("");
   const [packageTier, setPackageTier] = useState(categoryId === "vinyl" ? "premium" : "standard");
-  const [areaSqft, setAreaSqft] = useState(500);
-  const [unit, setUnit] = useState("sqft");
+  const [areaSqm, setAreaSqm] = useState(50);
+  const [unit, setUnit] = useState("sqm");
   const [selectedOptions, setSelectedOptions] = useState([]);
   const [scheduleData, setScheduleData] = useState({
     date: "",
@@ -165,6 +170,7 @@ const CategoryCalculator = () => {
   const [touchedFields, setTouchedFields] = useState({});
   const [areaHelpOpen, setAreaHelpOpen] = useState(false);
   const [scheduleType, setScheduleType] = useState("samples");
+  const [submitted, setSubmitted] = useState(false);
   if (!category || !config) {
     return <main className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -173,13 +179,19 @@ const CategoryCalculator = () => {
         </div>
       </main>;
   }
-  const displayArea = unit === "sqm" ? sqftToSqm(areaSqft) : areaSqft;
+  const displayArea = unit === "sqm" ? areaSqm : sqmToSqft(areaSqm);
   const shade = shades.find(s => s.id === selectedShade);
   const toggleOption = id => {
     setSelectedOptions(prev => prev.includes(id) ? prev.filter(o => o !== id) : [...prev, id]);
   };
   const availablePatterns = selectedShade ? getPatternsByShadeId(selectedShade) : [];
   const availableShadeOptions = selectedPattern ? getPatternShades(selectedPattern.id) : [];
+  const todayIso = getLocalTodayIso();
+  const isDateInPast = Boolean(scheduleData.date && scheduleData.date < todayIso);
+  const isTimeOutOfRange = Boolean(
+    scheduleData.time &&
+      (scheduleData.time < MIN_VISIT_TIME || scheduleData.time > MAX_VISIT_TIME)
+  );
   const canNext = () => {
     switch (step) {
       case 1:
@@ -189,38 +201,54 @@ const CategoryCalculator = () => {
       case 3:
         return !!selectedShadeOption;
       case 4:
-        return areaSqft > 0;
+        return areaSqm >= SQM_MIN;
       case 5:
         return true;
       case 6:
-        return scheduleData.name.trim() !== "" && scheduleData.email.trim() !== "" && scheduleData.date !== "" && scheduleData.phone.trim().length >= 7;
+        return (
+          scheduleData.name.trim() !== "" &&
+          scheduleData.email.trim() !== "" &&
+          scheduleData.date !== "" &&
+          !isDateInPast &&
+          !isTimeOutOfRange &&
+          scheduleData.phone.trim().length >= 7
+        );
       default:
         return false;
     }
   };
   const handleNext = () => {
-    if (step < TOTAL_STEPS && canNext()) {
-      if (step === 1) {
-        setSelectedPattern(null);
-        setSelectedShadeOption("");
-      }
-      if (step === 2) {
-        setSelectedShadeOption("");
-      }
-      setStep(s => s + 1);
+    if (!canNext()) return;
+    if (step === TOTAL_STEPS) {
+      setSubmitted(true);
+      return;
     }
+    if (step === 1) {
+      setSelectedPattern(null);
+      setSelectedShadeOption("");
+    }
+    if (step === 2) {
+      setSelectedShadeOption("");
+    }
+    setStep(s => s + 1);
   };
   const handleBack = () => {
+    if (submitted) {
+      setSubmitted(false);
+      return;
+    }
     if (step === 1) navigate(-1);else setStep(s => s - 1);
   };
   const setAreaFromDisplay = displayVal => {
-    const sqft = unit === "sqm" ? sqmToSqft(displayVal) : displayVal;
-    setAreaSqft(clampSqft(sqft));
+    const nextSqm = unit === "sqm" ? displayVal : displayVal / CONVERSION;
+    setAreaSqm(clampSqm(nextSqm));
   };
   const adjustArea = delta => {
-    const newDisplay = displayArea + delta;
-    const sqft = unit === "sqm" ? sqmToSqft(newDisplay) : newDisplay;
-    setAreaSqft(clampSqft(sqft));
+    if (unit === "sqm") {
+      setAreaSqm(prev => clampSqm(prev + delta));
+    } else {
+      setAreaFromDisplay(displayArea + delta);
+    }
   };
   const handleUnitSwitch = newUnit => {
     setUnit(newUnit);
@@ -246,7 +274,7 @@ const CategoryCalculator = () => {
   };
 
   // Price calculation — sqm-based pricing
-  const areaSqm = areaSqft / CONVERSION;
+  const areaSqft = areaSqm * CONVERSION;
   const basePrices = {
     tile: 140,
     stone: 320,
@@ -279,6 +307,7 @@ const CategoryCalculator = () => {
     if (priceUnit === "per_door") return "/door";
     return "/sqm";
   };
+  const nextButtonLabel = step === 5 ? "Request Sample" : step === TOTAL_STEPS ? "Confirm" : "Continue";
   return <main className="min-h-screen bg-background">
       {/* Header */}
       <div className="px-5 pt-5 pb-3 flex items-center gap-4 lg:max-w-7xl lg:mx-auto lg:px-8 xl:px-12">
@@ -288,7 +317,7 @@ const CategoryCalculator = () => {
         <div className="flex-1 min-w-0">
           <h1 className="text-lg font-bold text-foreground tracking-tight">{config.categoryName}</h1>
           <p className="text-[11px] text-muted-foreground tracking-wide">
-            Step {step} of {TOTAL_STEPS} &mdash; {stepsMeta[step - 1]?.label}
+            {submitted ? "Summary & Thank You" : <>Step {step} of {TOTAL_STEPS} &mdash; {stepsMeta[step - 1]?.label}</>}
           </p>
         </div>
       </div>
@@ -312,7 +341,7 @@ const CategoryCalculator = () => {
         <div className="px-5 lg:px-0 pb-28 lg:pb-8 mt-5">
           <div className="lg:bg-card lg:rounded-2xl lg:border lg:border-border lg:p-8 lg:shadow-luxury">
             <AnimatePresence mode="wait">
-              <motion.div key={step} initial={{
+              <motion.div key={submitted ? "thank-you" : step} initial={{
               opacity: 0,
               x: 16
             }} animate={{
@@ -327,7 +356,7 @@ const CategoryCalculator = () => {
             }}>
 
                 {/* STEP 1: Shades / Designs */}
-                {step === 1 && <div>
+                {!submitted && step === 1 && <div>
                     <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1.5">
                       Select Flooring Type
                     </h3>
@@ -354,7 +383,7 @@ const CategoryCalculator = () => {
                   </div>}
 
                 {/* STEP 2: Pattern Selection */}
-                {step === 2 && <div>
+                {!submitted && step === 2 && <div>
                     <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1.5">
                       Select Pattern
                     </h3>
@@ -381,7 +410,7 @@ const CategoryCalculator = () => {
                   </div>}
 
                 {/* STEP 3: Shade Selection */}
-                {step === 3 && <div>
+                {!submitted && step === 3 && <div>
                     <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1.5">
                       Select Shade
                     </h3>
@@ -403,7 +432,7 @@ const CategoryCalculator = () => {
                   </div>}
 
                 {/* STEP 4: Area */}
-                {step === 4 && <div>
+                {!submitted && step === 4 && <div>
                     <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1.5">Enter Your Area</h3>
                     <p className="text-sm text-muted-foreground mb-8">Specify the total area to be covered</p>
 
@@ -436,10 +465,10 @@ const CategoryCalculator = () => {
 
                     {/* Quick presets */}
                     <div className="flex justify-center gap-2 flex-wrap mt-8">
-                      {SQFT_PRESETS.map(p => {
-                    const displayVal = unit === "sqm" ? sqftToSqm(p) : p;
-                    const isSelected = areaSqft === p;
-                    return <button key={p} onClick={() => setAreaSqft(p)} className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${isSelected ? "bg-accent text-accent-foreground" : "bg-card border border-border text-foreground hover:border-accent/40"}`}>{displayVal.toLocaleString()}</button>;
+                      {SQM_PRESETS.map(p => {
+                    const displayVal = unit === "sqm" ? p : sqmToSqft(p);
+                    const isSelected = areaSqm === p;
+                    return <button key={p} onClick={() => setAreaSqm(p)} className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${isSelected ? "bg-accent text-accent-foreground" : "bg-card border border-border text-foreground hover:border-accent/40"}`}>{displayVal.toLocaleString()}</button>;
                   })}
                     </div>
 
@@ -465,10 +494,22 @@ const CategoryCalculator = () => {
                     }} className="overflow-hidden">
                             <div className="px-5 py-4 mt-2 rounded-2xl bg-card border border-border space-y-3">
                               <p className="text-sm text-foreground font-medium">Simple Formula</p>
-                              <p className="text-xs text-muted-foreground">Measure the length and width of your room in feet, then multiply them together.</p>
+                              <p className="text-xs text-muted-foreground">
+                                {unit === "sqm"
+                                  ? "Measure the length and width of your room in meters, then multiply them together."
+                                  : "Measure the length and width of your room in feet, then multiply them together."}
+                              </p>
                               <div className="bg-muted rounded-xl p-4 text-center">
-                                <p className="text-sm font-bold text-foreground">Length (ft) x Width (ft) = Area (sq ft)</p>
-                                <p className="text-xs text-muted-foreground mt-1">Example: 15 ft x 20 ft = 300 sq ft</p>
+                                <p className="text-sm font-bold text-foreground">
+                                  {unit === "sqm"
+                                    ? "Length (m) x Width (m) = Area (sq m)"
+                                    : "Length (ft) x Width (ft) = Area (sq ft)"}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {unit === "sqm"
+                                    ? "Example: 5 m x 10 m = 50 sq m"
+                                    : "Example: 15 ft x 20 ft = 300 sq ft"}
+                                </p>
                               </div>
                               <p className="text-xs text-muted-foreground">For irregular rooms, divide the space into rectangles, calculate each, and add them together.</p>
                               <div className="bg-muted rounded-xl p-4 flex items-center justify-center gap-3">
@@ -484,7 +525,7 @@ const CategoryCalculator = () => {
                   </div>}
 
                 {/* STEP 5: Price Estimate */}
-                {step === 5 && <div>
+                {!submitted && step === 5 && <div>
                     <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1.5">Price Estimate</h3>
                     <p className="text-sm text-muted-foreground mb-8">
                       Estimated cost based on your {displayArea.toLocaleString()} {unit === "sqm" ? "sq m" : "sq ft"} area selection
@@ -544,7 +585,7 @@ const CategoryCalculator = () => {
                   </div>}
 
                 {/* STEP 6: Schedule */}
-                {step === 6 && <div>
+                {!submitted && step === 6 && <div>
                     <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1.5">Schedule a Visit</h3>
                     <p className="text-sm text-muted-foreground mb-8">Book a time for our floor advisor to visit you</p>
 
@@ -584,16 +625,21 @@ const CategoryCalculator = () => {
                     <div className="max-w-lg mx-auto space-y-4">
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-muted-foreground" /> Date <span className="text-destructive">*</span></label>
-                          <input type="date" value={scheduleData.date} onChange={e => handleScheduleChange("date", e.target.value)} onBlur={() => setTouchedFields(p => ({
+                          <label htmlFor="visit-date" className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-muted-foreground" /> Date <span className="text-destructive">*</span></label>
+                          <input id="visit-date" type="date" min={todayIso} value={scheduleData.date} onChange={e => handleScheduleChange("date", e.target.value)} onBlur={() => setTouchedFields(p => ({
                         ...p,
                         date: true
-                      }))} className={`w-full px-4 py-3 rounded-xl border-2 bg-card text-foreground text-sm outline-none transition-colors ${fieldBorderClass("date", scheduleData.date)}`} />
+                      }))} className={`w-full px-4 py-3 rounded-xl border-2 bg-card text-foreground text-sm outline-none transition-colors ${isDateInPast ? "border-destructive focus:border-destructive" : fieldBorderClass("date", scheduleData.date)}`} />
                           {isFieldInvalid("date", scheduleData.date) && <p className="text-destructive text-[11px] mt-1">Required</p>}
+                          {isDateInPast && <p className="text-destructive text-[11px] mt-1">Cannot select a past date</p>}
                         </div>
                         <div>
-                          <label className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-muted-foreground" /> Time</label>
-                          <input type="time" value={scheduleData.time} onChange={e => handleScheduleChange("time", e.target.value)} className="w-full px-4 py-3 rounded-xl border-2 border-border bg-card text-foreground text-sm focus:border-accent outline-none transition-colors" />
+                          <label htmlFor="visit-time" className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-muted-foreground" /> Time (9 AM – 6 PM)</label>
+                          <input id="visit-time" type="time" min={MIN_VISIT_TIME} max={MAX_VISIT_TIME} value={scheduleData.time} onChange={e => handleScheduleChange("time", e.target.value)} onBlur={() => setTouchedFields(p => ({
+                        ...p,
+                        time: true
+                      }))} className={`w-full px-4 py-3 rounded-xl border-2 bg-card text-foreground text-sm outline-none transition-colors ${isTimeOutOfRange ? "border-destructive focus:border-destructive" : "border-border focus:border-accent"}`} />
+                          {isTimeOutOfRange && <p className="text-destructive text-[11px] mt-1">Select time between 09:00 and 18:00</p>}
                         </div>
                       </div>
                       <div>
@@ -637,33 +683,34 @@ const CategoryCalculator = () => {
                     </div>
                   </div>}
 
-                {/* STEP 7: Confirmation */}
-                {step === 7 && <div>
+                {/* Summary & Thank You (shown after Step 6 Confirm) */}
+                {submitted && <div>
                     <div className="text-center mb-8">
                       <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4 shadow-md">
                         <CheckCircle2 className="w-8 h-8 text-green-600" />
                       </div>
-                      <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1">Confirmation</h3>
-                      <p className="text-sm text-muted-foreground">Here's what to expect after you confirm.</p>
-                    </div>
-                    <div className="space-y-3 mb-8 max-w-lg mx-auto">
-                      {["Our flooring expert will contact you", "Samples will be arranged if required", "Final on-site quote will be shared"].map((item, i) => <div key={i} className="flex items-center gap-3 bg-card border border-border rounded-2xl p-4">
-                          <div className="w-8 h-8 rounded-full bg-accent/10 flex items-center justify-center shrink-0">
-                            <Check className="w-4 h-4 text-accent" />
-                          </div>
-                          <p className="text-sm font-medium text-foreground">{item}</p>
-                        </div>)}
+                      <h3 className="font-bold text-xl md:text-2xl text-foreground mb-1">Thank You!</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Your request has been confirmed. Our flooring expert will reach out shortly.
+                      </p>
                     </div>
 
                     {/* Summary */}
                     <div className="bg-card border border-border rounded-2xl p-5 mb-4 max-w-lg mx-auto">
                       <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-3">Your Summary</p>
-                      <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                         <div><span className="text-muted-foreground">Category:</span> <span className="font-bold text-foreground">{config.categoryName}</span></div>
                         {shade && <div><span className="text-muted-foreground">Type:</span> <span className="font-bold text-foreground">{shade.name}</span></div>}
                         {selectedPattern && <div><span className="text-muted-foreground">Pattern:</span> <span className="font-bold text-foreground">{selectedPattern.name}</span></div>}
                         {selectedShadeOption && <div><span className="text-muted-foreground">Shade:</span> <span className="font-bold text-foreground">{selectedShadeOption}</span></div>}
-                        <div><span className="text-muted-foreground">Area:</span> <span className="font-bold text-foreground">{areaSqft} sqft</span></div>
+                        <div><span className="text-muted-foreground">Area:</span> <span className="font-bold text-foreground">{displayArea.toLocaleString()} {unit === "sqm" ? "sq m" : "sq ft"}</span></div>
+                        <div><span className="text-muted-foreground">Visit Type:</span> <span className="font-bold text-foreground">{scheduleType === "samples" ? "Order Samples with Site Visit" : "Schedule Visit Only"}</span></div>
+                        {scheduleData.date && <div><span className="text-muted-foreground">Date:</span> <span className="font-bold text-foreground">{scheduleData.date}</span></div>}
+                        {scheduleData.time && <div><span className="text-muted-foreground">Time:</span> <span className="font-bold text-foreground">{scheduleData.time}</span></div>}
+                        {scheduleData.name && <div><span className="text-muted-foreground">Name:</span> <span className="font-bold text-foreground">{scheduleData.name}</span></div>}
+                        {scheduleData.phone && <div><span className="text-muted-foreground">Mobile:</span> <span className="font-bold text-foreground">+971 {scheduleData.phone}</span></div>}
+                        {scheduleData.email && <div className="sm:col-span-2"><span className="text-muted-foreground">Email:</span> <span className="font-bold text-foreground">{scheduleData.email}</span></div>}
+                        {scheduleData.address && <div className="sm:col-span-2"><span className="text-muted-foreground">Address:</span> <span className="font-bold text-foreground">{scheduleData.address}{scheduleData.unit ? `, ${scheduleData.unit}` : ""}</span></div>}
                       </div>
                     </div>
 
@@ -698,13 +745,12 @@ const CategoryCalculator = () => {
 
                     <p className="text-[11px] text-muted-foreground text-center mb-6 max-w-lg mx-auto">Note: Final quote based on selection & site condition.</p>
 
-                    {/* CTA Buttons */}
                     <div className="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto">
-                      <button onClick={() => navigate("/get-quote")} className="flex-1 py-4 rounded-xl border-2 border-accent text-accent font-bold text-sm hover:bg-accent/5 transition-colors flex items-center justify-center gap-2">
-                        Request Sample
+                      <button onClick={() => navigate("/products")} className="flex-1 py-4 rounded-xl border-2 border-border text-foreground font-bold text-sm hover:bg-muted transition-colors flex items-center justify-center gap-2">
+                        Browse Products
                       </button>
                       <button onClick={() => navigate("/")} className="flex-1 py-4 rounded-xl bg-accent text-accent-foreground font-bold text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
-                        <Phone className="w-4 h-4" /> Confirm Request
+                        Back to Home
                       </button>
                     </div>
                   </div>}
@@ -727,12 +773,12 @@ const CategoryCalculator = () => {
           </div>
 
           {/* Desktop Navigation */}
-          {step < TOTAL_STEPS && <div className="hidden lg:flex items-center justify-between mt-8">
+          {!submitted && <div className="hidden lg:flex items-center justify-between mt-8">
               <button onClick={handleBack} className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
                 Back
               </button>
               <button onClick={handleNext} disabled={!canNext()} className={`flex items-center gap-2 px-8 py-3 rounded-2xl text-sm font-semibold transition-all ${canNext() ? "bg-accent text-accent-foreground hover:opacity-90 shadow-lg" : "bg-muted text-muted-foreground cursor-not-allowed"}`}>
-                Continue <ArrowRight className="w-4 h-4" />
+                {nextButtonLabel} <ArrowRight className="w-4 h-4" />
               </button>
             </div>}
         </div>
@@ -779,21 +825,12 @@ const CategoryCalculator = () => {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      {step < TOTAL_STEPS && <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-md border-t border-border px-5 py-3.5 flex items-center justify-between z-50 safe-area-bottom shadow-[0_-4px_20px_-4px_hsl(220_15%_15%/0.08)]">
+      {!submitted && <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-md border-t border-border px-5 py-3.5 flex items-center justify-between z-50 safe-area-bottom shadow-[0_-4px_20px_-4px_hsl(220_15%_15%/0.08)]">
           <button onClick={handleBack} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
             Back
           </button>
           <button onClick={handleNext} disabled={!canNext()} className={`flex items-center gap-2 px-7 py-3 rounded-2xl text-sm font-semibold transition-all ${canNext() ? "bg-accent text-accent-foreground hover:opacity-90 shadow-lg" : "bg-muted text-muted-foreground cursor-not-allowed"}`}>
-            Continue <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>}
-
-      {step === TOTAL_STEPS && <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-md border-t border-border px-5 py-3.5 flex items-center justify-between z-50 shadow-[0_-4px_20px_-4px_hsl(220_15%_15%/0.08)]">
-          <button onClick={handleBack} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
-            Back
-          </button>
-          <button onClick={() => navigate("/")} className="flex items-center gap-2 px-7 py-3 rounded-2xl text-sm font-semibold bg-accent text-accent-foreground hover:opacity-90 shadow-lg">
-            <Phone className="w-4 h-4" /> Confirm Request
+            {nextButtonLabel} <ArrowRight className="w-4 h-4" />
           </button>
         </div>}
     </main>;

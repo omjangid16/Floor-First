@@ -24,6 +24,7 @@
     "preview": "npm run preview --workspace=frontend",
     "test": "npm run test --workspace=frontend",
     "test:api": "npm run test:api --workspace=backend",
+    "test:pms": "npm run test:pms --workspace=backend",
     "test:watch": "npm run test:watch --workspace=frontend"
   },
   "devDependencies": {

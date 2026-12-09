@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import floorFirstLogo from "@/assets/floor-first-logo.png";
+import floorFirstLogo from "@/assets/floorfirst_logo_final.svg";
 import onboardWelcome from "@/assets/onboard-welcome.jpg";
 import onboardBrowse from "@/assets/onboard-browse.jpg";
 import onboardExpert from "@/assets/onboard-expert.jpg";

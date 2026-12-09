@@ -17,11 +17,12 @@ import {
   Layers,
   Wrench,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
-import floorFirstLogo from "@/assets/floorfirst_final.svg";
+import floorFirstLogo from "@/assets/floorfirst_logo_final.svg";
 
 // Image assets for Mega Menu
 import typeStone from "@/assets/type-stone.jpg";
@@ -494,6 +495,16 @@ const Navbar = () => {
                     <div className="h-px bg-border" />
 
                     <div className="py-1">
+                      {user?.role === "admin" && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-accent hover:bg-accent/5 transition-colors"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                          Admin Dashboard
+                        </Link>
+                      )}
                       {profileMenuItems.map((item) => (
                         <Link
                           key={item.label}

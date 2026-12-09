@@ -5,6 +5,10 @@ const orderItemSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  sku: {
+    type: String,
+    default: "",
+  },
   product_name: {
     type: String,
     required: true,
@@ -28,9 +32,33 @@ const orderItemSchema = new mongoose.Schema({
     required: true,
     default: 0,
   },
+  mrp: {
+    type: Number,
+    default: 0,
+  },
+  discount_percent: {
+    type: Number,
+    default: 0,
+  },
+  pricing_unit: {
+    type: String,
+    default: "sqft",
+  },
+  installation_price: {
+    type: Number,
+    default: 25,
+  },
+  currency: {
+    type: String,
+    default: "AED",
+  },
   installation: {
     type: Boolean,
     default: false,
+  },
+  line_total: {
+    type: Number,
+    default: 0,
   },
 });
 

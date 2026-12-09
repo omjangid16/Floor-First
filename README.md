@@ -149,6 +149,12 @@ npm run seed
   ```sh
   npm run test:api
   ```
+- **Run Product Management System Test Suite**:
+  ```sh
+  npm run test:pms
+  ```
+
+For full documentation of the **Dynamic Product Management System**, Admin Dashboard (`/admin`), Excel Import/Export templates, and provisioning scripts, see [docs/PRODUCT_MANAGEMENT_SYSTEM.md](docs/PRODUCT_MANAGEMENT_SYSTEM.md).
 
 ---
 

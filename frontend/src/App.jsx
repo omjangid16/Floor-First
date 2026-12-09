@@ -38,16 +38,41 @@ import Wishlist from "./pages/profile/Wishlist";
 import Addresses from "./pages/profile/Addresses";
 import ProfileSettings from "./pages/profile/ProfileSettings";
 import NotFound from "./pages/NotFound";
-const queryClient = new QueryClient();
+import AdminRoute from "@/components/admin/AdminRoute";
+import AdminLayout from "@/components/admin/AdminLayout";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminProducts from "./pages/admin/AdminProducts";
+import AdminProductForm from "./pages/admin/AdminProductForm";
+import AdminCategories from "./pages/admin/AdminCategories";
+import AdminInventory from "./pages/admin/AdminInventory";
+import AdminImport from "./pages/admin/AdminImport";
+import AdminExport from "./pages/admin/AdminExport";
+import AdminImportHistory from "./pages/admin/AdminImportHistory";
+import AdminAuditLogs from "./pages/admin/AdminAuditLogs";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
+
 const authRoutes = ["/welcome", "/sign-in", "/sign-up", "/otp-verification", "/forgot-password"];
+
 const AppLayout = () => {
   const location = useLocation();
   const isAuth = authRoutes.includes(location.pathname);
+  const isAdmin = location.pathname.startsWith("/admin");
   const isProfile = location.pathname.startsWith("/profile");
-  return <>
-      {!isAuth && <Navbar />}
-      {!isAuth && !isProfile && <MobileHeader />}
-      <div className={!isAuth ? "pb-16 lg:pb-0" : ""}>
+  const hideChrome = isAuth || isAdmin;
+
+  return (
+    <>
+      {!hideChrome && <Navbar />}
+      {!hideChrome && !isProfile && <MobileHeader />}
+      <div className={!hideChrome ? "pb-16 lg:pb-0" : ""}>
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/category/:categoryId" element={<CategoryPage />} />
@@ -78,14 +103,43 @@ const AppLayout = () => {
           <Route path="/profile/wishlist" element={<Wishlist />} />
           <Route path="/profile/addresses" element={<Addresses />} />
           <Route path="/profile/settings" element={<ProfileSettings />} />
+
+          {/* Admin Product Management Dashboard */}
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminLayout />
+              </AdminRoute>
+            }
+          >
+            <Route index element={<AdminDashboard />} />
+            <Route path="products" element={<AdminProducts />} />
+            <Route path="products/new" element={<AdminProductForm />} />
+            <Route path="products/:id/edit" element={<AdminProductForm />} />
+            <Route path="categories" element={<AdminCategories />} />
+            <Route path="inventory" element={<AdminInventory />} />
+            <Route path="import" element={<AdminImport />} />
+            <Route path="export" element={<AdminExport />} />
+            <Route path="import-history" element={<AdminImportHistory />} />
+            <Route path="audit-logs" element={<AdminAuditLogs />} />
+          </Route>
+
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
-      {!isAuth && <div className="hidden lg:block"><Footer /></div>}
-      {!isAuth && !location.pathname.startsWith("/calculator/") && <MobileBottomNav />}
-    </>;
+      {!hideChrome && (
+        <div className="hidden lg:block">
+          <Footer />
+        </div>
+      )}
+      {!hideChrome && !location.pathname.startsWith("/calculator/") && <MobileBottomNav />}
+    </>
+  );
 };
-const App = () => <QueryClientProvider client={queryClient}>
+
+const App = () => (
+  <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <AuthProvider>
         <CartProvider>
@@ -97,5 +151,7 @@ const App = () => <QueryClientProvider client={queryClient}>
         </CartProvider>
       </AuthProvider>
     </TooltipProvider>
-  </QueryClientProvider>;
+  </QueryClientProvider>
+);
+
 export default App;

@@ -1,28 +1,10 @@
 import { useState, useMemo } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Flame, ShoppingCart, Eye, Star, ChevronLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, Flame, ShoppingCart, Eye, Star } from "lucide-react";
 import { segments, spaceFlooringTypes } from "@/data/segmentData";
-import { products } from "@/data/products";
 import { useCart } from "@/contexts/CartContext";
-import typeTile from "@/assets/type-tile.jpg";
-import typeStone from "@/assets/type-stone.jpg";
-import typeWood from "@/assets/type-wood.jpg";
-import typeVinyl from "@/assets/type-vinyl.jpg";
-import typeResin from "@/assets/type-resin.jpg";
-import typeCarpet from "@/assets/type-carpet.jpg";
-import typeOutdoor from "@/assets/type-outdoor.jpg";
-import typeRubber from "@/assets/type-rubber.jpg";
-const typeImages = {
-  tile: typeTile,
-  stone: typeStone,
-  wood: typeWood,
-  vinyl: typeVinyl,
-  resin: typeResin,
-  carpet: typeCarpet,
-  outdoor: typeOutdoor,
-  rubber: typeRubber
-};
+import { useProductsQuery, resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
 const CategoryModule = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -115,13 +97,18 @@ const CategoryModule = () => {
       navigate("/");
     }
   };
+  const calcTypeFilter = view.level === "products" ? view.flooringType?.calculatorId || "" : "";
+  const { data: liveProductsData } = useProductsQuery(
+    { type: calcTypeFilter, limit: 24 },
+    { enabled: view.level === "products" }
+  );
   const filteredProducts = useMemo(() => {
     if (view.level !== "products") return [];
-    const calcId = view.flooringType.calculatorId || "";
-    let matched = products.filter(p => p.type === calcId);
-    if (matched.length === 0) matched = products.slice(0, 8);
-    return matched;
-  }, [view]);
+    const list = Array.isArray(liveProductsData)
+      ? liveProductsData
+      : liveProductsData?.products || [];
+    return list.slice(0, 12);
+  }, [view.level, liveProductsData]);
   const pageTitle = view.level === "segments" ? "Browse Categories" : view.level === "materials-space" ? view.spaceName + " Flooring" : view.level === "flooring-types" ? view.material.name : view.level === "patterns" ? view.flooringType.name + " Patterns" : view.level === "products" ? view.pattern.name + " Products" : "Categories";
   const breadcrumb = view.level === "flooring-types" ? view.parentLabel : view.level === "patterns" ? `${view.parentLabel} / ${view.material.name}` : view.level === "products" ? `${view.parentLabel} / ${view.flooringType.name}` : "";
   return <main className="min-h-screen bg-background pb-20 lg:pb-8">
@@ -279,7 +266,7 @@ const CategoryModule = () => {
           }} className="group bg-card rounded-xl overflow-hidden border border-border hover:border-accent/30 hover:shadow-md transition-all">
                   <Link to={`/products/${product.id}`}>
                     <div className="relative aspect-[4/3] overflow-hidden">
-                      <img src={typeImages[product.type] || typeTile} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      <img src={resolveProductImage(product)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                       {product.badge && <span className="absolute top-2 left-2 bg-accent text-accent-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">{product.badge}</span>}
                     </div>
                   </Link>
@@ -291,8 +278,8 @@ const CategoryModule = () => {
                     <p className="text-[10px] text-muted-foreground line-clamp-1 mb-2">{product.pattern}</p>
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-sm lg:text-base font-bold text-foreground">{product.currency} {product.pricePerSqft}</span>
-                        <span className="text-[10px] text-muted-foreground">/sqft</span>
+                        <span className="text-sm lg:text-base font-bold text-foreground">{formatProductPrice(product).currency} {formatProductPrice(product).price}</span>
+                        <span className="text-[10px] text-muted-foreground">/{formatProductPrice(product).unit}</span>
                       </div>
                       <div className="flex gap-1.5">
                         <Link to={`/products/${product.id}`} className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center hover:bg-muted-foreground/20 transition-colors">

@@ -136,9 +136,10 @@ const MyOrders = () => {
                     >
                       <p className="text-xs text-foreground truncate">
                         {item.product_name}
+                        {item.sku ? <span className="text-[10px] text-muted-foreground ml-1.5 font-mono">({item.sku})</span> : null}
                       </p>
                       <p className="text-xs text-muted-foreground shrink-0">
-                        {item.area} sqft · ×{item.quantity || 1}
+                        {item.area} {item.pricing_unit || "sqft"} · ×{item.quantity || 1}
                       </p>
                     </div>
                   ))}
