@@ -103,12 +103,12 @@ export const parentCategories = [
 // The 39 official Flooring Product Master types aligned with the Excel template and storefront subcategories
 export const flooringSubcategories = [
   // Tiles & Ceramic (parent: tile)
-  { name: "Cement Tiles", slug: "cement-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Handcrafted artisan patterns", startingPrice: 85 },
   { name: "Ceramic Tiles", slug: "ceramic-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Affordable & versatile", startingPrice: 45 },
-  { name: "Mosaic Tiles", slug: "mosaic-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Intricate decorative designs", startingPrice: 120 },
   { name: "Porcelain Tiles", slug: "porcelain-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Ultra-durable & low maintenance", startingPrice: 65 },
-  { name: "Terrazzo Tiles", slug: "terrazzo-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Timeless aggregate beauty", startingPrice: 150 },
+  { name: "Mosaic Tiles", slug: "mosaic-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Intricate decorative designs", startingPrice: 120 },
   { name: "Vitrified Tiles", slug: "vitrified-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Stain-resistant & glossy", startingPrice: 55 },
+  { name: "Terrazzo Tiles", slug: "terrazzo-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Timeless aggregate beauty", startingPrice: 150 },
+  { name: "Cement Tiles", slug: "cement-tiles", parentLegacyId: "tile", categoryGroup: "Tiles & Ceramic", benefitText: "Handcrafted artisan patterns", startingPrice: 85 },
 
   // Natural Stone (parent: stone)
   { name: "Marble", slug: "marble", parentLegacyId: "stone", categoryGroup: "Natural Stone", benefitText: "Luxurious veined beauty", startingPrice: 250 },

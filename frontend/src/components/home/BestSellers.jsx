@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ShoppingCart, Star, ArrowRight } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { usePopularProductsQuery, resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 
 const BestSellers = () => {
   const { addToCart } = useCart();
@@ -30,7 +31,7 @@ const BestSellers = () => {
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
           {bestSellers.map((product, i) => {
-            const { price, unit, currency } = formatProductPrice(product);
+            const { price, unit, currency } = formatSqmDisplayPrice(formatProductPrice(product));
             const unavailable = !product.inStock || product.availabilityStatus === "Out of Stock";
 
             return (
@@ -69,11 +70,10 @@ const BestSellers = () => {
                     {[...Array(5)].map((_, idx) => (
                       <Star
                         key={idx}
-                        className={`w-3 h-3 ${
-                          idx < Math.round((product.durabilityScore || 8) / 2)
+                        className={`w-3 h-3 ${idx < Math.round((product.durabilityScore || 8) / 2)
                             ? "fill-accent text-accent"
                             : "text-muted-foreground/30"
-                        }`}
+                          }`}
                       />
                     ))}
                     <span className="text-[10px] text-muted-foreground font-body ml-1">
@@ -82,7 +82,7 @@ const BestSellers = () => {
                   </div>
                   <div className="flex items-center justify-between mt-3">
                     <span className="font-display font-bold text-foreground text-sm md:text-base">
-                      {currency} {price}
+                      {currency} {price.toLocaleString()}
                       <span className="text-xs text-muted-foreground font-body font-normal">
                         /{unit}
                       </span>

@@ -51,6 +51,136 @@ const formatSortOrderConflictPayload = (sortOrder, conflict) => {
   };
 };
 
+// @desc    Get all non-archived products ordered for drag-and-drop website sorting
+// @route   GET /api/admin/products/sort-order
+export const getSortableProducts = async (req, res, next) => {
+  try {
+    const products = await Product.find({ isArchived: { $ne: true } })
+      .select(
+        "id _id sku name websiteDisplayName category type material sellingPrice mrp pricingUnit currency images isPopular isFeatured isVisible status availabilityStatus websiteSortOrder"
+      )
+      .sort({ websiteSortOrder: 1, name: 1, _id: 1 })
+      .lean();
+
+    res.json({ products });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Persist reordered websiteSortOrder values (1..N) across products
+// @route   PATCH /api/admin/products/sort-order
+export const reorderWebsiteProducts = async (req, res, next) => {
+  try {
+    const { orderedIds } = req.body || {};
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({ message: "orderedIds must be a non-empty array" });
+    }
+
+    const cleanOrderedIds = orderedIds.map((val) => String(val || "").trim()).filter(Boolean);
+    if (cleanOrderedIds.length === 0 || new Set(cleanOrderedIds).size !== cleanOrderedIds.length) {
+      return res.status(400).json({ message: "orderedIds must contain unique non-empty product IDs" });
+    }
+
+    const allProducts = await Product.find({ isArchived: { $ne: true } })
+      .select(
+        "_id id sku name websiteDisplayName category type material sellingPrice mrp pricingUnit currency images isPopular isFeatured isVisible status availabilityStatus websiteSortOrder"
+      )
+      .sort({ websiteSortOrder: 1, name: 1, _id: 1 });
+
+    const byIdentifier = new Map();
+    for (const doc of allProducts) {
+      if (doc.id) byIdentifier.set(String(doc.id), doc);
+      byIdentifier.set(String(doc._id), doc);
+      if (doc.sku) byIdentifier.set(String(doc.sku).toUpperCase(), doc);
+    }
+
+    const orderedDocs = [];
+    const seenMongoIds = new Set();
+    for (const rawId of cleanOrderedIds) {
+      const matched = byIdentifier.get(rawId) || byIdentifier.get(rawId.toUpperCase());
+      if (!matched) {
+        return res.status(400).json({ message: `Product "${rawId}" was not found or is archived` });
+      }
+      const mongoKey = String(matched._id);
+      if (!seenMongoIds.has(mongoKey)) {
+        seenMongoIds.add(mongoKey);
+        orderedDocs.push(matched);
+      }
+    }
+
+    for (const doc of allProducts) {
+      const mongoKey = String(doc._id);
+      if (!seenMongoIds.has(mongoKey)) {
+        seenMongoIds.add(mongoKey);
+        orderedDocs.push(doc);
+      }
+    }
+
+    const ops = [];
+    const updatedProducts = [];
+    const changedLogs = [];
+    const updatedBy = req.user?.email || "";
+
+    orderedDocs.forEach((doc, index) => {
+      const nextSortOrder = index + 1;
+      if (doc.websiteSortOrder !== nextSortOrder) {
+        changedLogs.push({
+          doc,
+          oldOrder: doc.websiteSortOrder,
+          newOrder: nextSortOrder,
+        });
+        ops.push({
+          updateOne: {
+            filter: { _id: doc._id },
+            update: {
+              $set: {
+                websiteSortOrder: nextSortOrder,
+                updatedBy,
+              },
+            },
+          },
+        });
+        doc.websiteSortOrder = nextSortOrder;
+      }
+      updatedProducts.push(doc.toJSON());
+    });
+
+    if (ops.length > 0) {
+      await Product.bulkWrite(ops);
+    }
+
+    if (changedLogs.length > 0 && changedLogs.length <= 50) {
+      await Promise.all(
+        changedLogs.map(({ doc, oldOrder, newOrder }) =>
+          recordAuditLog({
+            product: doc,
+            action: "bulk_update",
+            admin: req.user,
+            changes: [
+              {
+                field: "websiteSortOrder",
+                oldValue: oldOrder,
+                newValue: newOrder,
+              },
+            ],
+            source: "dashboard",
+            note: `Reordered website sort order from #${oldOrder ?? 0} to #${newOrder}`,
+          })
+        )
+      );
+    }
+
+    res.json({
+      message: "Product website sort order updated",
+      updatedCount: ops.length,
+      products: updatedProducts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Check if a websiteSortOrder number is already taken by another product
 // @route   GET /api/admin/products/sort-order/check
 export const checkWebsiteSortOrder = async (req, res, next) => {

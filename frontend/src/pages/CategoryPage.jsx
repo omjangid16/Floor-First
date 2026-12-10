@@ -2,6 +2,7 @@ import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Calculator, ArrowRight } from "lucide-react";
 import { useCategoriesQuery, TYPE_IMAGES } from "@/hooks/useCatalog";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 
 const CategoryPage = () => {
   const { categoryId } = useParams();
@@ -155,11 +156,14 @@ const CategoryPage = () => {
                           {sub.benefitText && (
                             <p className="text-[10px] text-muted-foreground mt-0.5">{sub.benefitText}</p>
                           )}
-                          {displayPrice > 0 && (
-                            <p className="text-[10px] font-semibold text-accent mt-1">
-                              From AED {displayPrice}/sqft
-                            </p>
-                          )}
+                          {displayPrice > 0 && (() => {
+                            const { price, unit, currency } = formatSqmDisplayPrice({ price: displayPrice, unit: "sqft", currency: "AED" });
+                            return (
+                              <p className="text-[10px] font-semibold text-accent mt-1">
+                                From {currency} {price.toLocaleString()}/{unit}
+                              </p>
+                            );
+                          })()}
                         </div>
                       </Link>
                     </motion.div>

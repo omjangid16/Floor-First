@@ -42,6 +42,7 @@ import AdminRoute from "@/components/admin/AdminRoute";
 import AdminLayout from "@/components/admin/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminProductSort from "./pages/admin/AdminProductSort";
 import AdminProductForm from "./pages/admin/AdminProductForm";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminInventory from "./pages/admin/AdminInventory";
@@ -49,6 +50,7 @@ import AdminImport from "./pages/admin/AdminImport";
 import AdminExport from "./pages/admin/AdminExport";
 import AdminImportHistory from "./pages/admin/AdminImportHistory";
 import AdminAuditLogs from "./pages/admin/AdminAuditLogs";
+import AdminWebsiteSettings from "./pages/admin/AdminWebsiteSettings";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -115,6 +117,7 @@ const AppLayout = () => {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="products" element={<AdminProducts />} />
+            <Route path="sort-products" element={<AdminProductSort />} />
             <Route path="products/new" element={<AdminProductForm />} />
             <Route path="products/:id/edit" element={<AdminProductForm />} />
             <Route path="categories" element={<AdminCategories />} />
@@ -123,6 +126,7 @@ const AppLayout = () => {
             <Route path="export" element={<AdminExport />} />
             <Route path="import-history" element={<AdminImportHistory />} />
             <Route path="audit-logs" element={<AdminAuditLogs />} />
+            <Route path="website-settings" element={<AdminWebsiteSettings />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

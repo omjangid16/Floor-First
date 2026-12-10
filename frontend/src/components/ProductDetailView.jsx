@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getAttributesForType } from "@/data/productAttributes";
 import { resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
+import { SQFT_PER_SQM, formatSqmDisplayPrice } from "@/lib/pricing";
 import { formatMmValue, normalizeMmInput } from "@/lib/dimensions";
 
 const ATTR_ICONS = {
@@ -60,11 +61,10 @@ const AttributeSelector = ({ label, icon: Icon, options, selected, onSelect }) =
             type="button"
             onClick={() => onSelect(opt.id)}
             whileTap={{ scale: 0.96 }}
-            className={`relative px-3.5 py-2 rounded-xl text-xs font-medium transition-all duration-200 ${
-              isSelected
+            className={`relative px-3.5 py-2 rounded-xl text-xs font-medium transition-all duration-200 ${isSelected
                 ? "bg-foreground text-background shadow-md"
                 : "bg-card text-foreground border border-border hover:border-accent/40 hover:shadow-sm"
-            }`}
+              }`}
           >
             {opt.label}
           </motion.button>
@@ -88,12 +88,11 @@ export const buildProductSpecRows = (product, activeVariant = null) => {
   const tech = product.technicalSpecs || {};
   const dimensionValue =
     dims.length && dims.width
-      ? `${normalizeMmInput(dims.length)} × ${normalizeMmInput(dims.width)}${
-          dims.thickness ? ` × ${normalizeMmInput(dims.thickness)}` : ""
-        } ${dims.dimensionUnit || "mm"}`
+      ? `${normalizeMmInput(dims.length)} × ${normalizeMmInput(dims.width)}${dims.thickness ? ` × ${normalizeMmInput(dims.thickness)}` : ""
+      } ${dims.dimensionUnit || "mm"}`
       : dims.thickness
-      ? `${normalizeMmInput(dims.thickness)} ${dims.dimensionUnit || "mm"}`
-      : "";
+        ? `${normalizeMmInput(dims.thickness)} ${dims.dimensionUnit || "mm"}`
+        : "";
 
   const colourValue = [product.colourFamily, product.shadeName].filter(Boolean).join(" · ");
 
@@ -137,7 +136,6 @@ const ActionLinkOrSpan = ({ previewMode, to, className, children }) =>
     </Link>
   );
 
-const SQFT_PER_SQM = 10.7639;
 const MIN_AREA_SQM = 20;
 const MAX_AREA_SQM = 500;
 const UNDERLAY_RATE_SQM = Math.round(8 * SQFT_PER_SQM);
@@ -173,6 +171,12 @@ const ProductDetailView = ({
   const activeVariant = activeVariants[safeVariantIdx] || null;
   const { price: basePrice, unit: priceUnit, currency } = formatProductPrice(product);
   const effectivePrice = activeVariant?.sellingPrice > 0 ? activeVariant.sellingPrice : basePrice;
+  const displayPriceInfo = formatSqmDisplayPrice({
+    price: effectivePrice,
+    mrp: product.mrp,
+    unit: priceUnit,
+    currency,
+  });
   const installRate = Number(product.installationPrice ?? 25);
   const installUnit = product.installationPriceUnit || priceUnit;
 
@@ -233,9 +237,8 @@ const ProductDetailView = ({
         </div>
       )}
       <h1
-        className={`${
-          compactPreview ? "text-lg sm:text-xl" : "text-xl md:text-2xl"
-        } font-bold text-foreground leading-snug`}
+        className={`${compactPreview ? "text-lg sm:text-xl" : "text-xl md:text-2xl"
+          } font-bold text-foreground leading-snug`}
       >
         {displayName}
       </h1>
@@ -249,17 +252,16 @@ const ProductDetailView = ({
       <div className="flex items-baseline gap-2.5 mt-4 pt-4 border-t border-border/50 flex-wrap">
         <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Price</span>
         <span
-          className={`${
-            compactPreview ? "text-2xl" : "text-2xl sm:text-3xl"
-          } font-bold text-foreground tracking-tight`}
+          className={`${compactPreview ? "text-2xl" : "text-2xl sm:text-3xl"
+            } font-bold text-foreground tracking-tight`}
         >
-          {currency} {effectivePrice}
+          {displayPriceInfo.currency} {displayPriceInfo.price.toLocaleString()}
         </span>
-        <span className="text-sm text-muted-foreground">/{priceUnit}</span>
-        {product.mrp > effectivePrice && (
+        <span className="text-sm text-muted-foreground">/{displayPriceInfo.unit}</span>
+        {displayPriceInfo.mrp > displayPriceInfo.price && (
           <>
             <span className="text-sm text-muted-foreground line-through">
-              {currency} {product.mrp}
+              {displayPriceInfo.currency} {displayPriceInfo.mrp.toLocaleString()}
             </span>
             <span className="text-xs font-bold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full">
               Save {product.discountPercent}%
@@ -278,11 +280,10 @@ const ProductDetailView = ({
                 key={v._id || v.sku || idx}
                 type="button"
                 onClick={() => setSelectedVariantIdx(idx)}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition-all ${
-                  safeVariantIdx === idx
+                className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition-all ${safeVariantIdx === idx
                     ? "bg-foreground text-background border-foreground"
                     : "bg-background border-border hover:border-accent/40"
-                }`}
+                  }`}
               >
                 {v.name || v.shadeName || v.size || v.sku}
               </button>
@@ -383,11 +384,10 @@ const ProductDetailView = ({
             >
               <div className="flex items-center gap-2.5">
                 <div
-                  className={`w-[18px] h-[18px] rounded-md border-2 flex items-center justify-center transition-all ${
-                    addon.checked
+                  className={`w-[18px] h-[18px] rounded-md border-2 flex items-center justify-center transition-all ${addon.checked
                       ? "bg-accent border-accent"
                       : "border-border/80 group-hover:border-accent/40"
-                  }`}
+                    }`}
                 >
                   {addon.checked && <Check className="w-2.5 h-2.5 text-accent-foreground" />}
                 </div>
@@ -545,9 +545,8 @@ const ProductDetailView = ({
             <img
               src={heroImageUrl}
               alt={displayName || "Product"}
-              className={`w-full ${
-                compactPreview ? "h-[220px] sm:h-[260px]" : "h-[240px] sm:h-[360px] lg:h-[500px]"
-              } object-cover transition-transform duration-700 group-hover:scale-[1.02]`}
+              className={`w-full ${compactPreview ? "h-[220px] sm:h-[260px]" : "h-[240px] sm:h-[360px] lg:h-[500px]"
+                } object-cover transition-transform duration-700 group-hover:scale-[1.02]`}
             />
             {!previewMode && (
               <div className="absolute top-4 right-4 flex gap-2">
@@ -558,9 +557,8 @@ const ProductDetailView = ({
                   aria-label="Toggle wishlist"
                 >
                   <Heart
-                    className={`w-[18px] h-[18px] transition-colors ${
-                      savedInWishlist ? "fill-red-500 text-red-500" : "text-foreground"
-                    }`}
+                    className={`w-[18px] h-[18px] transition-colors ${savedInWishlist ? "fill-red-500 text-red-500" : "text-foreground"
+                      }`}
                   />
                 </button>
                 <button
@@ -610,9 +608,8 @@ const ProductDetailView = ({
                   type="button"
                   onClick={() => setActiveImageIdx(idx)}
                   aria-label={`View image ${idx + 1}`}
-                  className={`w-20 h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
-                    safeImageIdx === idx ? "border-accent shadow-md" : "border-border opacity-75"
-                  }`}
+                  className={`w-20 h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${safeImageIdx === idx ? "border-accent shadow-md" : "border-border opacity-75"
+                    }`}
                 >
                   <img src={url} alt="" className="w-full h-full object-cover" />
                 </button>

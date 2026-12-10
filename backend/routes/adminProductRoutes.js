@@ -16,6 +16,8 @@ import {
   updateProductStock,
   bulkUpdateProducts,
   getAuditLogs,
+  getSortableProducts,
+  reorderWebsiteProducts,
   checkWebsiteSortOrder,
 } from "../controllers/adminProductController.js";
 import {
@@ -63,6 +65,8 @@ router.use(protect, requireAdmin);
 
 // Static / specialized routes first
 router.get("/stats", getAdminProductStats);
+router.get("/sort-order", getSortableProducts);
+router.patch("/sort-order", reorderWebsiteProducts);
 router.get("/sort-order/check", checkWebsiteSortOrder);
 router.post("/bulk", bulkUpdateProducts);
 router.get("/audit-logs", getAuditLogs);

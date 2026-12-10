@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useWishlist } from "@/hooks/useWishlist";
 import api from "@/lib/api";
 import { resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 import emptyWishlist from "@/assets/empty-wishlist.jpg";
 
 const Wishlist = () => {
@@ -22,15 +23,15 @@ const Wishlist = () => {
 
   const emptyCopy = !user
     ? {
-        title: "Sign in to save products",
-        body: "Create a free account to keep your favourite flooring here.",
-      }
+      title: "Sign in to save products",
+      body: "Create a free account to keep your favourite flooring here.",
+    }
     : loading
-    ? {
+      ? {
         title: "Loading your wishlist…",
         body: "Fetching the products you saved.",
       }
-    : {
+      : {
         title: "Your wishlist is empty",
         body: "Save your favourite products here to find them easily later.",
       };
@@ -76,7 +77,7 @@ const Wishlist = () => {
       ) : (
         <div className="px-4 py-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-w-5xl mx-auto">
           {saved.map((product) => {
-            const { price, unit, currency } = formatProductPrice(product);
+            const { price, unit, currency } = formatSqmDisplayPrice(formatProductPrice(product));
             return (
               <div
                 key={product.id}
@@ -98,7 +99,7 @@ const Wishlist = () => {
                       {product.material || product.category}
                     </p>
                     <p className="text-sm font-bold text-accent mt-1.5">
-                      {currency} {price}
+                      {currency} {price.toLocaleString()}
                       <span className="text-[10px] font-medium text-muted-foreground">/{unit}</span>
                     </p>
                   </div>

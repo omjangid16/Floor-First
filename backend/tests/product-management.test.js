@@ -650,4 +650,130 @@ describe("Floor-First Dynamic Product Management System API", () => {
     assert.equal(afterSrcRes.data.product.status, src.status);
     assert.equal(afterSrcRes.data.product.updatedAt, beforeUpdatedAt);
   });
+
+  it("supports drag-and-drop website sort order listing & bulk reordering in real time", async () => {
+    const listRes = await apiJson("/admin/products/sort-order", { token: adminToken });
+    assert.equal(listRes.status, 200);
+    assert.ok(Array.isArray(listRes.data.products));
+    assert.ok(listRes.data.products.length >= 2);
+
+    const originalIds = listRes.data.products.map((p) => p.id);
+    const reorderedIds = [...originalIds].reverse();
+
+    const invalidEmpty = await apiJson("/admin/products/sort-order", {
+      method: "PATCH",
+      token: adminToken,
+      body: { orderedIds: [] },
+    });
+    assert.equal(invalidEmpty.status, 400);
+
+    const reorderRes = await apiJson("/admin/products/sort-order", {
+      method: "PATCH",
+      token: adminToken,
+      body: { orderedIds: reorderedIds },
+    });
+    assert.equal(reorderRes.status, 200);
+    assert.equal(reorderRes.data.products[0].id, reorderedIds[0]);
+    assert.equal(reorderRes.data.products[0].websiteSortOrder, 1);
+    assert.equal(reorderRes.data.products[1].websiteSortOrder, 2);
+
+    // Public catalog sorted by sortOrder reflects the new sequence immediately
+    const pubSorted = await apiJson("/products?sort=sortOrder&limit=500");
+    assert.equal(pubSorted.status, 200);
+    const publicIds = (pubSorted.data.products || []).map((p) => p.id);
+    const firstIdx = publicIds.indexOf(reorderedIds[0]);
+    const lastIdx = publicIds.indexOf(reorderedIds[reorderedIds.length - 1]);
+    if (firstIdx !== -1 && lastIdx !== -1) {
+      assert.ok(firstIdx < lastIdx);
+    }
+
+    // Restore original order cleanly
+    const restoreRes = await apiJson("/admin/products/sort-order", {
+      method: "PATCH",
+      token: adminToken,
+      body: { orderedIds: originalIds },
+    });
+    assert.equal(restoreRes.status, 200);
+  });
+
+  it("manages Website Settings Contact Information in MongoDB and exposes safe public WhatsApp settings", async () => {
+    // Unauthenticated & non-admin blocked from admin website settings
+    const unauthGet = await apiJson("/admin/website-settings");
+    assert.equal(unauthGet.status, 401);
+
+    const userPut = await apiJson("/admin/website-settings/contact", {
+      method: "PUT",
+      token: userToken,
+      body: {
+        whatsappCountryCode: "+91",
+        whatsappNumber: "9216782857",
+        defaultEnquiryMessage: "Hello",
+      },
+    });
+    assert.equal(userPut.status, 403);
+
+    // Public endpoint returns default settings safely without admin metadata
+    const defaultPub = await apiJson("/website-settings");
+    assert.equal(defaultPub.status, 200);
+    assert.equal(defaultPub.data.contactInformation?.whatsappCountryCode, "+91");
+    assert.equal(defaultPub.data.contactInformation?.whatsappNumber, "9876543210");
+    assert.equal(defaultPub.data.updatedBy, undefined);
+
+    // Reject invalid inputs (non-numeric phone & empty message)
+    const invalidNumberRes = await apiJson("/admin/website-settings/contact", {
+      method: "PUT",
+      token: adminToken,
+      body: {
+        whatsappCountryCode: "+91",
+        whatsappNumber: "92abc",
+        defaultEnquiryMessage: "Hi there",
+      },
+    });
+    assert.equal(invalidNumberRes.status, 400);
+    assert.equal(invalidNumberRes.data.errors?.[0]?.field, "whatsappNumber");
+
+    const emptyMsgRes = await apiJson("/admin/website-settings/contact", {
+      method: "PUT",
+      token: adminToken,
+      body: {
+        whatsappCountryCode: "+91",
+        whatsappNumber: "9216782857",
+        defaultEnquiryMessage: "   ",
+      },
+    });
+    assert.equal(emptyMsgRes.status, 400);
+    assert.equal(emptyMsgRes.data.errors?.[0]?.field, "defaultEnquiryMessage");
+
+    // Valid update persists and is returned to both admin and public endpoints
+    const updateRes = await apiJson("/admin/website-settings/contact", {
+      method: "PUT",
+      token: adminToken,
+      body: {
+        whatsappCountryCode: "+91",
+        whatsappNumber: "9216782857",
+        defaultEnquiryMessage: "Hello! Need a flooring quote.",
+      },
+    });
+    assert.equal(updateRes.status, 200);
+    assert.equal(updateRes.data.contactInformation.whatsappNumber, "9216782857");
+    assert.equal(
+      updateRes.data.contactInformation.whatsappUrl,
+      "https://wa.me/919216782857?text=Hello!%20Need%20a%20flooring%20quote."
+    );
+
+    const adminGet = await apiJson("/admin/website-settings", { token: adminToken });
+    assert.equal(adminGet.status, 200);
+    assert.equal(adminGet.data.contactInformation.whatsappNumber, "9216782857");
+    assert.equal(adminGet.data.updatedBy, process.env.ADMIN_EMAIL);
+
+    const pubGet = await apiJson("/website-settings");
+    assert.equal(pubGet.status, 200);
+    assert.equal(pubGet.data.contactInformation.whatsappCountryCode, "+91");
+    assert.equal(pubGet.data.contactInformation.whatsappNumber, "9216782857");
+    assert.equal(
+      pubGet.data.contactInformation.defaultEnquiryMessage,
+      "Hello! Need a flooring quote."
+    );
+    assert.equal(pubGet.data.updatedBy, undefined);
+  });
 });

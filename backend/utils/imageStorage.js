@@ -63,6 +63,33 @@ export const detectImageFormat = (buffer) => {
   return null;
 };
 
+const cleanEnvValue = (val) =>
+  String(val || "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .trim();
+
+const getCloudinaryConfig = () => {
+  let cloudName = cleanEnvValue(process.env.CLOUDINARY_CLOUD_NAME);
+  let apiKey = cleanEnvValue(process.env.CLOUDINARY_API_KEY);
+  let apiSecret = cleanEnvValue(process.env.CLOUDINARY_API_SECRET);
+  const folder = cleanEnvValue(process.env.CLOUDINARY_FOLDER) || "floor-first/products";
+
+  const cloudinaryUrl = (process.env.CLOUDINARY_URL || "").trim();
+  if ((!cloudName || !apiKey || !apiSecret) && cloudinaryUrl.startsWith("cloudinary://")) {
+    try {
+      const parsed = new URL(cloudinaryUrl);
+      apiKey = apiKey || decodeURIComponent(parsed.username || "");
+      apiSecret = apiSecret || decodeURIComponent(parsed.password || "");
+      cloudName = cloudName || decodeURIComponent(parsed.hostname || "");
+    } catch {
+      // ignore malformed CLOUDINARY_URL
+    }
+  }
+
+  return { cloudName, apiKey, apiSecret, folder };
+};
+
 /**
  * Persists an image buffer to Cloudinary (when configured) or local backend/uploads.
  * Returns { url, provider, publicId?, mimeType, sizeBytes }.
@@ -106,16 +133,15 @@ export const saveImageBufferToStorage = async ({
     MIME_TO_EXT[normalizedMime] ||
     (path.extname(originalName || "").toLowerCase() || ".png");
   const safeFileName = originalName || `${prefix}${safeExt}`;
+  const safePrefix = String(prefix || "ff").replace(/[^a-z0-9_-]/gi, "").slice(0, 12) || "ff";
+  const uniqueStem = `${safePrefix}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const { cloudName, apiKey, apiSecret, folder } = getCloudinaryConfig();
 
   // Option 1: Upload to Cloudinary when credentials are configured
   if (cloudName && apiKey && apiSecret) {
     const timestamp = Math.floor(Date.now() / 1000);
-    const folder = process.env.CLOUDINARY_FOLDER || "floor-first/products";
-    const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+    const signaturePayload = `folder=${folder}&public_id=${uniqueStem}&timestamp=${timestamp}${apiSecret}`;
     const signature = crypto.createHash("sha1").update(signaturePayload).digest("hex");
 
     const form = new FormData();
@@ -124,16 +150,27 @@ export const saveImageBufferToStorage = async ({
     form.append("api_key", apiKey);
     form.append("timestamp", String(timestamp));
     form.append("folder", folder);
+    form.append("public_id", uniqueStem);
     form.append("signature", signature);
 
-    const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-      method: "POST",
-      body: form,
-      signal: AbortSignal.timeout(30000),
-    });
+    let uploadRes;
+    try {
+      uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch {
+      const err = new Error("Unable to reach Cloudinary image upload service.");
+      err.statusCode = 502;
+      throw err;
+    }
+
     const uploadData = await uploadRes.json().catch(() => ({}));
     if (!uploadRes.ok || !uploadData.secure_url) {
-      throw new Error(uploadData?.error?.message || "Cloudinary upload failed");
+      const err = new Error(uploadData?.error?.message || "Cloudinary upload failed");
+      err.statusCode = uploadRes.status >= 400 && uploadRes.status < 500 ? 400 : 502;
+      throw err;
     }
 
     return {
@@ -150,8 +187,7 @@ export const saveImageBufferToStorage = async ({
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
 
-  const safePrefix = String(prefix || "ff").replace(/[^a-z0-9_-]/gi, "").slice(0, 12) || "ff";
-  const filename = `${safePrefix}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${safeExt}`;
+  const filename = `${uniqueStem}${safeExt}`;
   const targetPath = path.join(UPLOADS_DIR, filename);
 
   await fs.promises.writeFile(targetPath, buffer);
@@ -165,26 +201,74 @@ export const saveImageBufferToStorage = async ({
 };
 
 /**
- * Safely deletes a temporary local AI-generated file when discarded by an admin
- * before being saved to any product. Never touches non-AI uploads or files outside /uploads.
+ * Extracts a Cloudinary public_id when an asset URL was uploaded to our configured
+ * Cloudinary cloud as a temporary ai-* draft.
+ */
+const extractCloudinaryAiPublicId = (assetUrl, cloudName) => {
+  if (typeof assetUrl !== "string" || !cloudName) return null;
+  const marker = `https://res.cloudinary.com/${cloudName}/image/upload/`;
+  if (!assetUrl.startsWith(marker)) return null;
+  const rest = assetUrl.slice(marker.length);
+  const withoutVersion = rest.replace(/^v\d+\//, "");
+  const withoutExt = withoutVersion.replace(/\.[a-z0-9]+$/i, "");
+  const lastSeg = path.posix.basename(withoutExt);
+  if (!/^ai-[a-zA-Z0-9._-]+$/.test(lastSeg)) return null;
+  return withoutExt;
+};
+
+/**
+ * Safely deletes a temporary AI-generated file (local /uploads/ai-* or Cloudinary ai-* asset)
+ * when discarded by an admin before being saved to any product.
  */
 export const deleteLocalAiUpload = async (assetUrl = "") => {
-  if (typeof assetUrl !== "string" || !assetUrl.startsWith("/uploads/ai-")) {
-    return false;
+  if (typeof assetUrl !== "string") return false;
+
+  if (assetUrl.startsWith("/uploads/ai-")) {
+    const filename = path.basename(assetUrl);
+    if (!/^ai-[a-zA-Z0-9._-]+$/.test(filename)) {
+      return false;
+    }
+    const resolved = path.resolve(UPLOADS_DIR, filename);
+    if (!resolved.startsWith(UPLOADS_DIR + path.sep)) {
+      return false;
+    }
+    try {
+      await fs.promises.unlink(resolved);
+      return true;
+    } catch (err) {
+      if (err.code === "ENOENT") return false;
+      throw err;
+    }
   }
-  const filename = path.basename(assetUrl);
-  if (!/^ai-[a-zA-Z0-9._-]+$/.test(filename)) {
-    return false;
+
+  const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
+  const publicId = extractCloudinaryAiPublicId(assetUrl, cloudName);
+  if (publicId && cloudName && apiKey && apiSecret) {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signaturePayload = `public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
+    const signature = crypto.createHash("sha1").update(signaturePayload).digest("hex");
+
+    const form = new FormData();
+    form.append("public_id", publicId);
+    form.append("api_key", apiKey);
+    form.append("timestamp", String(timestamp));
+    form.append("signature", signature);
+
+    try {
+      const destroyRes = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`,
+        {
+          method: "POST",
+          body: form,
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      const destroyData = await destroyRes.json().catch(() => ({}));
+      return destroyRes.ok && destroyData?.result === "ok";
+    } catch {
+      return false;
+    }
   }
-  const resolved = path.resolve(UPLOADS_DIR, filename);
-  if (!resolved.startsWith(UPLOADS_DIR + path.sep)) {
-    return false;
-  }
-  try {
-    await fs.promises.unlink(resolved);
-    return true;
-  } catch (err) {
-    if (err.code === "ENOENT") return false;
-    throw err;
-  }
+
+  return false;
 };

@@ -58,12 +58,32 @@ const apiJson = async (endpoint, { method = "GET", token = "", body = undefined 
   return { status: res.status, data };
 };
 
+const clearAiProviderEnv = () => {
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.CLOUDFLARE_API_KEY;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_IMAGE_MODEL;
+  delete process.env.CLOUDINARY_CLOUD_NAME;
+  delete process.env.CLOUDINARY_API_KEY;
+  delete process.env.CLOUDINARY_API_SECRET;
+  delete process.env.CLOUDINARY_FOLDER;
+  delete process.env.CLOUDINARY_URL;
+  delete process.env.AI_PROVIDER;
+  delete process.env.AI_TEXT_PROVIDER;
+  delete process.env.AI_IMAGE_PROVIDER;
+  delete process.env.AI_TEXT_MODEL;
+  delete process.env.AI_IMAGE_MODEL;
+};
+
 describe("AI-Powered Product Description & Image Generation API", () => {
   let adminToken = "";
   let userToken = "";
   const createdUploadFiles = [];
 
   before(async () => {
+    clearAiProviderEnv();
     await waitForDb();
     await mongoose.connection.dropDatabase();
     await seedAllData();
@@ -89,11 +109,7 @@ describe("AI-Powered Product Description & Image Generation API", () => {
 
   after(async () => {
     globalThis.fetch = realFetch;
-    delete process.env.OPENAI_API_KEY;
-    delete process.env.GEMINI_API_KEY;
-    delete process.env.AI_PROVIDER;
-    delete process.env.AI_TEXT_MODEL;
-    delete process.env.AI_IMAGE_MODEL;
+    clearAiProviderEnv();
     for (const url of createdUploadFiles) {
       if (url && url.startsWith("/uploads/ai-")) {
         const filePath = path.join(UPLOADS_DIR, path.basename(url));
@@ -136,7 +152,10 @@ describe("AI-Powered Product Description & Image Generation API", () => {
     });
     assert.equal(userRegen.status, 403);
 
-    // 3. Missing OPENAI_API_KEY returns safe 503 message without crashing
+    // 3. Missing active key returns safe 503 message without crashing
+    process.env.AI_PROVIDER = "openai";
+    delete process.env.AI_TEXT_PROVIDER;
+    delete process.env.AI_IMAGE_PROVIDER;
     delete process.env.OPENAI_API_KEY;
     const missingKey = await apiJson("/ai/generate-description", {
       method: "POST",
@@ -157,6 +176,8 @@ describe("AI-Powered Product Description & Image Generation API", () => {
 
   it("generates structured descriptions & persists selected AI content cleanly via product API", async () => {
     process.env.AI_PROVIDER = "openai";
+    delete process.env.AI_TEXT_PROVIDER;
+    delete process.env.AI_IMAGE_PROVIDER;
     process.env.OPENAI_API_KEY = "sk-test-fake-key-for-unit-test";
     process.env.AI_TEXT_MODEL = "gpt-4o-mini";
 
@@ -260,6 +281,8 @@ describe("AI-Powered Product Description & Image Generation API", () => {
 
   it("generates 5 consistent AI images anchored on image #1, regenerates slots, and cleans up unused files", async () => {
     process.env.AI_PROVIDER = "openai";
+    delete process.env.AI_TEXT_PROVIDER;
+    delete process.env.AI_IMAGE_PROVIDER;
     process.env.OPENAI_API_KEY = "sk-test-fake-key-for-unit-test";
     process.env.AI_IMAGE_MODEL = "gpt-image-1";
 
@@ -372,6 +395,8 @@ describe("AI-Powered Product Description & Image Generation API", () => {
 
   it("supports Gemini text & multimodal reference image generation when AI_PROVIDER=gemini", async () => {
     process.env.AI_PROVIDER = "gemini";
+    delete process.env.AI_TEXT_PROVIDER;
+    delete process.env.AI_IMAGE_PROVIDER;
     process.env.GEMINI_API_KEY = "AIzaTestFakeGeminiKey";
     process.env.AI_TEXT_MODEL = "gemini-3.5-flash-lite";
     process.env.AI_IMAGE_MODEL = "gemini-2.5-flash-image";
@@ -473,5 +498,176 @@ describe("AI-Powered Product Description & Image Generation API", () => {
     for (const item of gImgs.data.images) {
       createdUploadFiles.push(item.url);
     }
+  });
+
+  it("supports Cloudflare Workers AI image generation via CLOUDFLARE_API_KEY and CLOUDFLARE_ACCOUNT_ID", async () => {
+    process.env.AI_TEXT_PROVIDER = "gemini";
+    process.env.AI_IMAGE_PROVIDER = "cloudflare";
+    delete process.env.CLOUDFLARE_API_KEY;
+    delete process.env.CLOUDFLARE_API_TOKEN;
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+
+    const missingKeyRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 4,
+        product: { name: "Carrara Porcelain", category: "Porcelain Tiles" },
+      },
+    });
+    assert.equal(missingKeyRes.status, 503);
+    assert.ok(missingKeyRes.data.message.includes("CLOUDFLARE_API_KEY"));
+
+    process.env.CLOUDFLARE_API_KEY = "cf-test-api-key";
+    const missingAccountRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 4,
+        product: { name: "Carrara Porcelain", category: "Porcelain Tiles" },
+      },
+    });
+    assert.equal(missingAccountRes.status, 503);
+    assert.ok(missingAccountRes.data.message.includes("CLOUDFLARE_ACCOUNT_ID"));
+
+    process.env.CLOUDFLARE_ACCOUNT_ID = "cf-account-123";
+    process.env.CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+
+    let cfCalls = 0;
+    globalThis.fetch = async (url, init) => {
+      const target = String(url);
+      if (target.startsWith("https://api.cloudflare.com/client/v4/accounts/cf-account-123/ai/run/@cf/")) {
+        cfCalls++;
+        assert.equal(init.headers.Authorization, "Bearer cf-test-api-key");
+        const parsed = JSON.parse(init.body);
+        assert.ok(parsed.prompt.includes("Carrara Porcelain"));
+
+        // Alternate between Flux JSON base64 response and SDXL binary image response
+        if (cfCalls <= 4) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              result: { image: SAMPLE_PNG_BASE64 },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(Buffer.from(SAMPLE_PNG_BASE64, "base64"), {
+          status: 200,
+          headers: { "Content-Type": "image/png" },
+        });
+      }
+      return realFetch(url, init);
+    };
+
+    const batchRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 4,
+        product: {
+          name: "Carrara Porcelain",
+          category: "Porcelain Tiles",
+          finish: "Polished",
+        },
+      },
+    });
+    assert.equal(batchRes.status, 200);
+    assert.equal(batchRes.data.provider, "cloudflare");
+    assert.equal(batchRes.data.model, "@cf/black-forest-labs/flux-1-schnell");
+    assert.equal(batchRes.data.images.length, 4);
+    assert.equal(cfCalls, 4);
+    for (const item of batchRes.data.images) {
+      assert.equal(item.status, "ready");
+      assert.ok(item.url.startsWith("/uploads/ai-"));
+      createdUploadFiles.push(item.url);
+    }
+
+    const regenRes = await apiJson("/ai/regenerate-image", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        variationKey: "texture",
+        product: { name: "Carrara Porcelain", category: "Porcelain Tiles" },
+      },
+    });
+    assert.equal(regenRes.status, 200);
+    assert.equal(regenRes.data.provider, "cloudflare");
+    assert.equal(cfCalls, 5);
+    assert.ok(regenRes.data.image.url.startsWith("/uploads/ai-"));
+    createdUploadFiles.push(regenRes.data.image.url);
+  });
+
+  it("uploads AI and manual images to Cloudinary CDN when CLOUDINARY_* variables are configured", async () => {
+    process.env.AI_IMAGE_PROVIDER = "cloudflare";
+    process.env.CLOUDFLARE_API_KEY = "cf-test-api-key";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "cf-account-123";
+    process.env.CLOUDINARY_CLOUD_NAME = "demo-cloud";
+    process.env.CLOUDINARY_API_KEY = "cld-key-123";
+    process.env.CLOUDINARY_API_SECRET = "cld-secret-xyz";
+    process.env.CLOUDINARY_FOLDER = "floor-first/products";
+
+    let cloudinaryUploads = 0;
+    let cloudinaryDeletes = 0;
+
+    globalThis.fetch = async (url, init) => {
+      const target = String(url);
+      if (target.startsWith("https://api.cloudflare.com/client/v4/accounts/cf-account-123/ai/run/")) {
+        return new Response(
+          JSON.stringify({ success: true, result: { image: SAMPLE_PNG_BASE64 } }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (target === "https://api.cloudinary.com/v1_1/demo-cloud/image/upload") {
+        cloudinaryUploads++;
+        const form = init.body;
+        assert.ok(form instanceof FormData);
+        assert.equal(form.get("folder"), "floor-first/products");
+        const publicId = String(form.get("public_id") || "");
+        assert.ok(publicId.startsWith("ai-"));
+        return new Response(
+          JSON.stringify({
+            secure_url: `https://res.cloudinary.com/demo-cloud/image/upload/v1700000000/floor-first/products/${publicId}.png`,
+            public_id: `floor-first/products/${publicId}`,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (target === "https://api.cloudinary.com/v1_1/demo-cloud/image/destroy") {
+        cloudinaryDeletes++;
+        return new Response(JSON.stringify({ result: "ok" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return realFetch(url, init);
+    };
+
+    const batchRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 4,
+        product: { name: "Oak Engineered Plank", category: "Engineered Wood Flooring" },
+      },
+    });
+    assert.equal(batchRes.status, 200);
+    assert.equal(cloudinaryUploads, 4);
+    assert.ok(
+      batchRes.data.images.every(
+        (img) =>
+          img.provider === "cloudinary" &&
+          img.url.startsWith("https://res.cloudinary.com/demo-cloud/image/upload/")
+      )
+    );
+
+    const cleanupRes = await apiJson("/ai/cleanup-unused", {
+      method: "POST",
+      token: adminToken,
+      body: { urls: [batchRes.data.images[0].url] },
+    });
+    assert.equal(cleanupRes.status, 200);
+    assert.equal(cleanupRes.data.removedCount, 1);
+    assert.equal(cloudinaryDeletes, 1);
   });
 });

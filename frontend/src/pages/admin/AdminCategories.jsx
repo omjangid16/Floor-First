@@ -45,6 +45,7 @@ const AdminCategories = () => {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [viewFilter, setViewFilter] = useState("types");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -57,7 +58,10 @@ const AdminCategories = () => {
 
   const categories = data?.categories || [];
   const parents = categories.filter((c) => c.level === 0 || !c.parentCategory);
+  const flooringTypesOnly = categories.filter((c) => c.level === 1 || Boolean(c.parentCategory));
   const filtered = categories.filter((c) => {
+    if (viewFilter === "types" && c.level === 0 && !c.parentCategory) return false;
+    if (viewFilter === "groups" && (c.level === 1 || Boolean(c.parentCategory))) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -146,21 +150,41 @@ const AdminCategories = () => {
       <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-luxury flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-foreground">
-            Categories & Flooring Types ({categories.length})
+            Flooring Types ({flooringTypesOnly.length})
           </h2>
           <p className="text-xs text-muted-foreground">
-            Dynamically powers customer category pages, filters, and product classification.
+            Dynamically powers customer flooring type pages, filters, and product classification.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-xs">
+            {[
+              { id: "types", label: `Flooring Types (${flooringTypesOnly.length})` },
+              { id: "groups", label: `Groups (${parents.length})` },
+              { id: "all", label: `All (${categories.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setViewFilter(tab.id)}
+                className={`px-2.5 py-1.5 rounded-lg font-medium transition-colors ${
+                  viewFilter === tab.id
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search categories..."
+              placeholder="Search flooring types..."
               className="pl-8 pr-3 py-2 rounded-xl border border-border bg-background text-xs outline-none"
             />
           </div>
@@ -177,12 +201,12 @@ const AdminCategories = () => {
             onClick={openCreate}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-accent text-accent-foreground text-xs font-semibold hover:opacity-90"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Category
+            <Plus className="w-3.5 h-3.5" /> Add Flooring Type
           </button>
         </div>
       </div>
 
-      {/* Category Table */}
+      {/* Flooring Type Table */}
       <div className="bg-card border border-border rounded-2xl shadow-luxury overflow-hidden">
         {isLoading ? (
           <div className="p-8 space-y-3">
@@ -193,14 +217,14 @@ const AdminCategories = () => {
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center">
             <FolderTree className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
-            <p className="text-sm font-bold text-foreground">No categories found</p>
+            <p className="text-sm font-bold text-foreground">No flooring types found</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 text-muted-foreground border-b border-border">
                 <tr>
-                  <th className="py-3 px-4 font-semibold">Category Name</th>
+                  <th className="py-3 px-4 font-semibold">Flooring Type Name</th>
                   <th className="py-3 px-3 font-semibold">Slug</th>
                   <th className="py-3 px-3 font-semibold">Parent / Group</th>
                   <th className="py-3 px-3 font-semibold">Starting Price</th>
@@ -317,7 +341,7 @@ const AdminCategories = () => {
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingCategory ? "Edit Category" : "Create Category"}</DialogTitle>
+            <DialogTitle>{editingCategory ? "Edit Flooring Type" : "Create Flooring Type"}</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -328,7 +352,7 @@ const AdminCategories = () => {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-semibold block mb-1">Category Name *</label>
+                <label className="font-semibold block mb-1">Flooring Type Name *</label>
                 <input
                   required
                   value={form.name}

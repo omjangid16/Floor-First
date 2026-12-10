@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Search, X, ArrowRight, Clock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useProductsQuery, resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 
 const MAX_SUGGESTIONS = 6;
 const RECENT_KEY = "ff_recent_searches";
@@ -58,7 +59,7 @@ const SearchAutocomplete = ({
     if (!debouncedQuery) return [];
     const list = Array.isArray(searchResults) ? searchResults : searchResults?.products || [];
     return list.slice(0, MAX_SUGGESTIONS).map((p) => {
-      const { price, unit, currency } = formatProductPrice(p);
+      const { price, unit, currency } = formatSqmDisplayPrice(formatProductPrice(p));
       return {
         id: p.id,
         name: p.websiteDisplayName || p.name,

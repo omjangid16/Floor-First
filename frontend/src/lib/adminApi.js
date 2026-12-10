@@ -47,6 +47,9 @@ export const adminApi = {
   // Products CRUD & Queries
   getProducts: (params) => api.get(`/admin/products${buildQuery(params)}`),
   getProduct: (id) => api.get(`/admin/products/${encodeURIComponent(id)}`),
+  getSortableProducts: () => api.get("/admin/products/sort-order"),
+  reorderWebsiteProducts: (orderedIds) =>
+    api.patch("/admin/products/sort-order", { orderedIds }),
   checkWebsiteSortOrder: (params) =>
     api.get(`/admin/products/sort-order/check${buildQuery(params)}`),
   createProduct: (data) => api.post("/admin/products", data),
@@ -123,6 +126,11 @@ export const adminApi = {
 
   // Audit Logs
   getAuditLogs: (params) => api.get(`/admin/products/audit-logs${buildQuery(params)}`),
+
+  // Website Settings
+  getWebsiteSettings: () => api.get("/admin/website-settings"),
+  updateContactSettings: (payload) =>
+    api.put("/admin/website-settings/contact", payload),
 
   // Image Upload
   uploadImage: async (file) => {

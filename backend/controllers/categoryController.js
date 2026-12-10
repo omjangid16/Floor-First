@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Category from "../models/Category.js";
 import Product, { slugify } from "../models/Product.js";
 import { escapeRegex, isValidImageUrlOrPath } from "../utils/productHelpers.js";
+import { seedCategories } from "../utils/seedService.js";
 
 // @desc    Get visible public categories (tree + flat list)
 // @route   GET /api/categories
@@ -133,6 +134,11 @@ export const getCategoryBySlug = async (req, res, next) => {
 // @route   GET /api/admin/categories
 export const getAdminCategories = async (req, res, next) => {
   try {
+    const existingTypesCount = await Category.countDocuments({ level: 1 });
+    if (existingTypesCount === 0) {
+      await seedCategories();
+    }
+
     const includeArchived = req.query.includeArchived === "true";
     const filter = includeArchived ? {} : { isArchived: { $ne: true } };
 

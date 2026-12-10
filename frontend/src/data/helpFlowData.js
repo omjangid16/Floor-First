@@ -576,7 +576,7 @@ export const helpFlowData = {
     }]
   },
   "orders-track": {
-    message: "**Order Tracking:**\n\nTo track your order, please contact our team with your order number.\n\n**Call:** +971 55 166 7112\n**Email:** orders@floorfirst.ae\n**WhatsApp:** Click to chat\n\n**What else can I help with?**",
+    message: "**Order Tracking:**\n\nTo track your order, please contact our team with your order number.\n\n**Call:** +971 55 166 7112\n**Email:** orders@floorfirst.ae\n**WhatsApp:** +91 9216782857\n\n**What else can I help with?**",
     options: [{
       label: "Talk to agent",
       value: "expert"
@@ -752,7 +752,7 @@ export const helpFlowData = {
     }]
   },
   "design-photos": {
-    message: "**Share Your Space**\n\nYou can share room photos with our design team for personalized recommendations.\n\nPlease use one of these methods:\n\n- **WhatsApp:** +971 55 166 7112\n- **Email:** design@floorfirst.ae\n- **During consultation:** Share screen/photos\n\nOur designer will suggest flooring styles, colors, and patterns that complement your interior.\n\n**What else can I help with?**",
+    message: "**Share Your Space**\n\nYou can share room photos with our design team for personalized recommendations.\n\nPlease use one of these methods:\n\n- **WhatsApp:** +91 9216782857\n- **Email:** design@floorfirst.ae\n- **During consultation:** Share screen/photos\n\nOur designer will suggest flooring styles, colors, and patterns that complement your interior.\n\n**What else can I help with?**",
     options: [{
       label: "Save recommendations",
       value: "link:/get-quote",
@@ -815,7 +815,7 @@ export const helpFlowData = {
     }]
   },
   "expert-whatsapp": {
-    message: "**WhatsApp Chat**\n\nOpen WhatsApp and message us at:\n**+971 55 166 7112**\n\nOur experts typically respond within 5 minutes during business hours.\n\n**Is there anything else I can help with?**",
+    message: "**WhatsApp Chat**\n\nOpen WhatsApp and message us at:\n**+91 9216782857**\n\nOur experts typically respond within 5 minutes during business hours.\n\n**Is there anything else I can help with?**",
     options: [{
       label: "Continue shopping",
       value: "link:/products",

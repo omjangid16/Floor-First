@@ -83,9 +83,10 @@ describe("AdminProductForm Toggleable & Collapsible Live Preview", () => {
     fireEvent.change(numberInputs[1], { target: { value: "150" } });
     fireEvent.change(numberInputs[3], { target: { value: "35" } });
 
-    expect(within(preview).getByText("AED 150")).toBeInTheDocument();
+    expect(within(preview).getByText("AED 1,615")).toBeInTheDocument();
+    expect(within(preview).getByText("/sqm")).toBeInTheDocument();
     expect(within(preview).getByText("-25%")).toBeInTheDocument();
-    expect(within(preview).getByText("+AED 35/sqft")).toBeInTheDocument();
+    expect(within(preview).getByText("+AED 377/sqm")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /media & seo/i }));
     const urlInput = screen.getByPlaceholderText("https://example.com/floor-image.jpg");

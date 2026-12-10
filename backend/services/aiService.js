@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { saveImageBufferToStorage } from "../utils/imageStorage.js";
+import { detectImageFormat, saveImageBufferToStorage } from "../utils/imageStorage.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,23 +86,43 @@ export const getAiConfig = () => {
     process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta"
   ).replace(/\/+$/, "");
 
+  const cloudflareApiKey = (
+    process.env.CLOUDFLARE_API_KEY ||
+    process.env.CLOUDFLARE_API_TOKEN ||
+    ""
+  ).trim();
+  const cloudflareAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
+  const cloudflareBaseUrl = (
+    process.env.CLOUDFLARE_BASE_URL || "https://api.cloudflare.com/client/v4"
+  ).replace(/\/+$/, "");
+  const cloudflareImageModel = (
+    process.env.CLOUDFLARE_IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell"
+  ).trim();
+
   const rawTextModel = (process.env.AI_TEXT_MODEL || "").trim();
   const textModel =
     textProvider === "gemini"
-      ? rawTextModel && !rawTextModel.startsWith("gpt-")
+      ? rawTextModel && !rawTextModel.startsWith("gpt-") && !rawTextModel.startsWith("@cf/")
         ? rawTextModel
         : (process.env.GEMINI_TEXT_MODEL || "gemini-3.1-flash-lite-preview").trim()
-      : rawTextModel && !rawTextModel.startsWith("gemini-")
+      : rawTextModel && !rawTextModel.startsWith("gemini-") && !rawTextModel.startsWith("@cf/")
       ? rawTextModel
       : "gpt-4o-mini";
 
   const rawImageModel = (process.env.AI_IMAGE_MODEL || "").trim();
   const imageModel =
-    imageProvider === "gemini"
-      ? rawImageModel && !rawImageModel.startsWith("gpt-") && !rawImageModel.startsWith("dall-e")
+    imageProvider === "cloudflare"
+      ? rawImageModel && rawImageModel.startsWith("@cf/")
+        ? rawImageModel
+        : cloudflareImageModel
+      : imageProvider === "gemini"
+      ? rawImageModel &&
+        !rawImageModel.startsWith("gpt-") &&
+        !rawImageModel.startsWith("dall-e") &&
+        !rawImageModel.startsWith("@cf/")
         ? rawImageModel
         : (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image").trim()
-      : rawImageModel && !rawImageModel.startsWith("gemini-")
+      : rawImageModel && !rawImageModel.startsWith("gemini-") && !rawImageModel.startsWith("@cf/")
       ? rawImageModel
       : "gpt-image-1";
 
@@ -120,6 +140,9 @@ export const getAiConfig = () => {
     baseUrl: openaiBaseUrl,
     geminiApiKey,
     geminiBaseUrl,
+    cloudflareApiKey,
+    cloudflareAccountId,
+    cloudflareBaseUrl,
     textModel,
     imageModel,
     isGptImage,
@@ -155,8 +178,29 @@ const ensureProviderConfigured = (config, capability = "text") => {
     }
     return;
   }
+  if (activeProvider === "cloudflare") {
+    if (capability !== "image") {
+      throw createAiError(
+        "Cloudflare Workers AI provider is configured for image generation only. Set AI_TEXT_PROVIDER=gemini or openai in backend/.env.",
+        400
+      );
+    }
+    if (!config.cloudflareApiKey) {
+      throw createAiError(
+        "Cloudflare AI service is not configured. Add CLOUDFLARE_API_KEY to backend/.env and try again.",
+        503
+      );
+    }
+    if (!config.cloudflareAccountId) {
+      throw createAiError(
+        "Cloudflare Account ID is missing. Add CLOUDFLARE_ACCOUNT_ID to backend/.env and try again.",
+        503
+      );
+    }
+    return;
+  }
   throw createAiError(
-    `Unsupported AI provider "${activeProvider}". Supported providers: openai, gemini.`,
+    `Unsupported AI provider "${activeProvider}". Supported providers: openai, gemini, cloudflare.`,
     400
   );
 };
@@ -831,7 +875,109 @@ const callGeminiSingleImage = async ({
   };
 };
 
+const mapCloudflareUpstreamError = async (res, fallbackMsg) => {
+  let upstreamMessage = "";
+  try {
+    const body = await res.json();
+    upstreamMessage = String(body?.errors?.[0]?.message || body?.message || "");
+  } catch {
+    // ignore unparseable body
+  }
+
+  if (res.status === 401 || res.status === 403 || /authentication|unauthorized|invalid token/i.test(upstreamMessage)) {
+    return createAiError(
+      "Cloudflare AI authentication failed. Verify CLOUDFLARE_API_KEY and CLOUDFLARE_ACCOUNT_ID in backend/.env.",
+      503
+    );
+  }
+  if (res.status === 404) {
+    return createAiError(
+      "Cloudflare Workers AI model or Account ID was not found. Check CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_IMAGE_MODEL in backend/.env.",
+      400
+    );
+  }
+  if (res.status === 429) {
+    return createAiError("Cloudflare Workers AI rate limit reached. Please wait a moment and try again.", 429);
+  }
+  if (res.status === 400) {
+    return createAiError(
+      upstreamMessage || "Cloudflare Workers AI rejected the image generation request parameters.",
+      400
+    );
+  }
+  return createAiError(upstreamMessage || fallbackMsg, 502);
+};
+
+const callCloudflareSingleImage = async ({ config, prompt }) => {
+  const endpoint = `${config.cloudflareBaseUrl}/accounts/${encodeURIComponent(
+    config.cloudflareAccountId
+  )}/ai/run/${config.imageModel}`;
+
+  const requestBody = {
+    prompt,
+    ...(config.imageModel.includes("flux-1-schnell") ? { steps: 6 } : {}),
+  };
+
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.cloudflareApiKey}`,
+      },
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(config.timeoutMs),
+    });
+  } catch (err) {
+    if (err.name === "TimeoutError" || err.name === "AbortError") {
+      throw createAiError("Cloudflare image generation timed out. Try regenerating individual images.", 504);
+    }
+    throw createAiError("Unable to reach Cloudflare Workers AI image service.", 502);
+  }
+
+  if (!res.ok) {
+    throw await mapCloudflareUpstreamError(res, "Cloudflare failed to generate product image.");
+  }
+
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
+  if (contentType.startsWith("image/")) {
+    const buffer = Buffer.from(await res.arrayBuffer());
+    const detectedMime = detectImageFormat(buffer) || contentType.split(";")[0] || "image/png";
+    return { buffer, mimeType: detectedMime };
+  }
+
+  const data = await res.json().catch(() => null);
+  if (data?.success === false) {
+    throw createAiError(
+      data?.errors?.[0]?.message || "Cloudflare Workers AI returned an error generating the image.",
+      502
+    );
+  }
+
+  const rawBase64 =
+    typeof data?.result?.image === "string"
+      ? data.result.image
+      : typeof data?.result?.b64_json === "string"
+      ? data.result.b64_json
+      : typeof data?.result === "string"
+      ? data.result
+      : "";
+
+  if (!rawBase64) {
+    throw createAiError("Cloudflare Workers AI returned no usable image data.", 502);
+  }
+
+  const cleanBase64 = rawBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
+  const buffer = Buffer.from(cleanBase64, "base64");
+  const detectedMime = detectImageFormat(buffer) || "image/jpeg";
+  return { buffer, mimeType: detectedMime };
+};
+
 const callConfiguredSingleImage = (args) => {
+  if (args.config.imageProvider === "cloudflare") {
+    return callCloudflareSingleImage(args);
+  }
   if (args.config.imageProvider === "gemini") {
     return callGeminiSingleImage(args);
   }

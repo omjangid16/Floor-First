@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, ShoppingCart } from "lucide-react";
 import { usePopularProductsQuery, resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 
 const AppHomeBestSellers = () => {
   const { data: popularProducts = [], isLoading } = usePopularProductsQuery(4);
@@ -24,7 +25,7 @@ const AppHomeBestSellers = () => {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {popularProducts.map((item, i) => {
-            const { price, unit, currency } = formatProductPrice(item);
+            const { price, unit, currency } = formatSqmDisplayPrice(formatProductPrice(item));
             return (
               <motion.div
                 key={item.id}
@@ -47,7 +48,7 @@ const AppHomeBestSellers = () => {
                         {item.websiteDisplayName || item.name}
                       </p>
                       <p className="text-xs text-accent font-bold mt-0.5">
-                        {currency} {price}/{unit}
+                        {currency} {price.toLocaleString()}/{unit}
                       </p>
                       <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                         <ShoppingCart className="w-3 h-3" />

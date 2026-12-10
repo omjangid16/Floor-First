@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Eye, LayoutGrid, PanelRight, PanelRightClose } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import ProductDetailView from "@/components/ProductDetailView";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 
 export const buildPreviewProductFromForm = (form, autoCalculatedCoverage = "") => {
   const rawImages = Array.isArray(form?.images)
@@ -90,12 +91,12 @@ export const buildPreviewProductFromForm = (form, autoCalculatedCoverage = "") =
       : [],
     variants: Array.isArray(form?.variants)
       ? form.variants
-          .filter((v) => v && (v.name || v.shadeName || v.size || v.sku))
-          .map((v) => ({
-            ...v,
-            mrp: Number(v.mrp) || 0,
-            sellingPrice: Number(v.sellingPrice) || 0,
-          }))
+        .filter((v) => v && (v.name || v.shadeName || v.size || v.sku))
+        .map((v) => ({
+          ...v,
+          mrp: Number(v.mrp) || 0,
+          sellingPrice: Number(v.sellingPrice) || 0,
+        }))
       : [],
   };
 };
@@ -117,15 +118,15 @@ const ProductLivePreview = ({
   const workflowLabel = isEdit
     ? "Editing Product"
     : isClone
-    ? "Cloned Draft Preview"
-    : "New Product Preview";
+      ? "Cloned Draft Preview"
+      : "New Product Preview";
 
   const statusTone =
     previewProduct.status === "Active" && previewProduct.isVisible
       ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/20"
       : previewProduct.status === "Draft"
-      ? "bg-amber-500/10 text-amber-700 border-amber-500/20"
-      : "bg-muted text-muted-foreground border-border";
+        ? "bg-amber-500/10 text-amber-700 border-amber-500/20"
+        : "bg-muted text-muted-foreground border-border";
 
   return (
     <aside
@@ -173,11 +174,10 @@ const ProductLivePreview = ({
           <button
             type="button"
             onClick={() => setPreviewMode("card")}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
-              previewMode === "card"
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${previewMode === "card"
                 ? "bg-foreground text-background shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
             Product Card Preview
@@ -185,11 +185,10 @@ const ProductLivePreview = ({
           <button
             type="button"
             onClick={() => setPreviewMode("detail")}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
-              previewMode === "detail"
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${previewMode === "detail"
                 ? "bg-foreground text-background shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             <PanelRight className="w-3.5 h-3.5" />
             Product Details Preview
@@ -207,8 +206,14 @@ const ProductLivePreview = ({
             <div className="rounded-xl border border-border bg-card px-3.5 py-2.5 flex items-center justify-between text-[11px]">
               <span className="text-muted-foreground">Installation Charge</span>
               <span className="font-semibold text-foreground">
-                +{previewProduct.currency} {previewProduct.installationPrice}/
-                {previewProduct.pricingUnit}
+                {(() => {
+                  const installDisplay = formatSqmDisplayPrice({
+                    price: previewProduct.installationPrice,
+                    unit: previewProduct.installationPriceUnit || previewProduct.pricingUnit,
+                    currency: previewProduct.currency,
+                  });
+                  return `+${installDisplay.currency} ${installDisplay.price.toLocaleString()}/${installDisplay.unit}`;
+                })()}
               </span>
             </div>
           </div>

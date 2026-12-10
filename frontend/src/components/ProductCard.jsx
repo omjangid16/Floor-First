@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ShoppingCart, Star, Eye } from "lucide-react";
 import { resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 
 const CardLink = ({ to, previewMode, className = "", children }) =>
   previewMode || !to ? (
@@ -19,7 +20,10 @@ const ProductCard = ({
   onAddToCart,
   previewMode = false,
 }) => {
-  const { price, unit, currency } = formatProductPrice(product);
+  const { price, mrp, unit, currency } = formatSqmDisplayPrice({
+    ...formatProductPrice(product),
+    mrp: product?.mrp,
+  });
   const unavailable =
     product?.inStock === false ||
     product?.availabilityStatus === "Out of Stock" ||
@@ -46,9 +50,8 @@ const ProductCard = ({
           <img
             src={resolveProductImage(product)}
             alt={displayName || "Product"}
-            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
-              unavailable ? "opacity-75 grayscale-[30%]" : ""
-            }`}
+            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${unavailable ? "opacity-75 grayscale-[30%]" : ""
+              }`}
           />
           {product?.badge && (
             <span className="absolute top-2 left-2 gradient-accent text-accent-foreground text-[9px] sm:text-[10px] font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full uppercase tracking-wider shadow-md">
@@ -108,11 +111,10 @@ const ProductCard = ({
             {Array.from({ length: 5 }).map((_, j) => (
               <Star
                 key={j}
-                className={`w-2.5 sm:w-3 h-2.5 sm:h-3 ${
-                  j < Math.round((product?.durabilityScore || 8) / 2)
+                className={`w-2.5 sm:w-3 h-2.5 sm:h-3 ${j < Math.round((product?.durabilityScore || 8) / 2)
                     ? "text-accent fill-accent"
                     : "text-border"
-                }`}
+                  }`}
               />
             ))}
           </div>
@@ -124,12 +126,12 @@ const ProductCard = ({
         <div className="flex items-center justify-between">
           <div>
             <span className="text-sm sm:text-base font-bold text-foreground">
-              {currency} {price}
+              {currency} {price.toLocaleString()}
             </span>
             <span className="text-[9px] sm:text-[10px] text-muted-foreground">/{unit}</span>
-            {product?.mrp > price && (
+            {mrp > price && (
               <span className="block text-[10px] text-muted-foreground line-through">
-                {currency} {product.mrp}
+                {currency} {mrp.toLocaleString()}
               </span>
             )}
           </div>
@@ -142,11 +144,10 @@ const ProductCard = ({
               if (!previewMode) onAddToCart?.(product);
             }}
             aria-label="Add to cart"
-            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-opacity shadow-sm ${
-              unavailable || previewMode
+            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-opacity shadow-sm ${unavailable || previewMode
                 ? "bg-muted text-muted-foreground cursor-not-allowed"
                 : "gradient-accent text-accent-foreground hover:opacity-90"
-            }`}
+              }`}
           >
             <ShoppingCart className="w-3.5 h-3.5" />
           </button>

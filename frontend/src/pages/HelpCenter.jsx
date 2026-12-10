@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Bot, Send, Phone, ExternalLink, Home, DollarSign, Package, ShieldCheck, Palette, UserRound, ChevronRight } from "lucide-react";
 import { helpFlowData } from "@/data/helpFlowData";
+import { usePublicWebsiteSettingsQuery } from "@/hooks/useWebsiteSettings";
+import { formatWhatsAppDisplayNumber } from "@/lib/whatsapp";
 const rootIcons = {
   selection: <Home className="w-5 h-5" />,
   pricing: <DollarSign className="w-5 h-5" />,
@@ -12,6 +14,10 @@ const rootIcons = {
   expert: <UserRound className="w-5 h-5" />
 };
 const HelpCenter = () => {
+  const { data: websiteSettings } = usePublicWebsiteSettingsQuery();
+  const dynamicWhatsAppNumber = formatWhatsAppDisplayNumber(websiteSettings?.contactInformation);
+  const applyDynamicWhatsApp = (text) =>
+    String(text || "").replace(/\+91 9876543210/g, dynamicWhatsAppNumber);
   const [messages, setMessages] = useState([]);
   const [started, setStarted] = useState(false);
   const [input, setInput] = useState("");
@@ -51,7 +57,7 @@ const HelpCenter = () => {
     if (node) {
       const assistantMsg = {
         role: "assistant",
-        content: node.message,
+        content: applyDynamicWhatsApp(node.message),
         options: node.options
       };
       setMessages(prev => [...prev, userMsg, assistantMsg]);
@@ -79,7 +85,7 @@ const HelpCenter = () => {
     };
     const assistantMsg = {
       role: "assistant",
-      content: "Thank you for your message! For the most personalized assistance, I recommend connecting with our team:\n\n**Call:** +971 55 166 7112\n**WhatsApp:** Direct chat\n**Email:** hello@floorfirst.ae\n\n**Or I can guide you through our options:**",
+      content: `Thank you for your message! For the most personalized assistance, I recommend connecting with our team:\n\n**Call:** +971 55 166 7112\n**WhatsApp:** ${dynamicWhatsAppNumber}\n**Email:** hello@floorfirst.ae\n\n**Or I can guide you through our options:**`,
       options: [{
         label: "Product Selection Help",
         value: "selection"

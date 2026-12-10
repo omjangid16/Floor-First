@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ShoppingCart, Star, ArrowRight } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { usePopularProductsQuery, resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
+import { formatSqmDisplayPrice } from "@/lib/pricing";
 
 const DesktopBestSellers = () => {
   const { addToCart } = useCart();
@@ -30,7 +31,7 @@ const DesktopBestSellers = () => {
         ) : (
           <div className="grid grid-cols-4 gap-4">
             {bestSellers.map((product, i) => {
-              const { price, unit, currency } = formatProductPrice(product);
+              const { price, unit, currency } = formatSqmDisplayPrice(formatProductPrice(product));
               const unavailable = !product.inStock || product.availabilityStatus === "Out of Stock";
 
               return (
@@ -69,11 +70,10 @@ const DesktopBestSellers = () => {
                       {[...Array(5)].map((_, idx) => (
                         <Star
                           key={idx}
-                          className={`w-3 h-3 ${
-                            idx < Math.round((product.durabilityScore || 8) / 2)
+                          className={`w-3 h-3 ${idx < Math.round((product.durabilityScore || 8) / 2)
                               ? "fill-accent text-accent"
                               : "text-border"
-                          }`}
+                            }`}
                         />
                       ))}
                       <span className="text-[10px] text-muted-foreground ml-1">
@@ -83,7 +83,7 @@ const DesktopBestSellers = () => {
                     <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
                       <div>
                         <span className="text-base font-bold text-foreground">
-                          {currency} {price}
+                          {currency} {price.toLocaleString()}
                           <span className="text-[11px] text-muted-foreground font-normal">
                             /{unit}
                           </span>

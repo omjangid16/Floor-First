@@ -3,12 +3,14 @@ import { Link, NavLink, Outlet, matchPath, useLocation, useNavigate } from "reac
 import {
   LayoutDashboard,
   Package,
+  ArrowUpDown,
   FolderTree,
   Boxes,
   FileSpreadsheet,
   Download,
   History,
   ClipboardList,
+  Settings,
   Plus,
   Menu,
   X,
@@ -31,24 +33,28 @@ const SIDEBAR_STORAGE_KEY = "ff_admin_sidebar_collapsed";
 const navItems = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/products", label: "Products", icon: Package },
-  { to: "/admin/categories", label: "Categories", icon: FolderTree },
+  { to: "/admin/sort-products", label: "Product Sorting", icon: ArrowUpDown },
+  { to: "/admin/categories", label: "Flooring Type", icon: FolderTree },
   { to: "/admin/inventory", label: "Inventory", icon: Boxes },
   { to: "/admin/import", label: "Excel Import", icon: FileSpreadsheet },
   { to: "/admin/export", label: "Excel Export", icon: Download },
   { to: "/admin/import-history", label: "Import History", icon: History },
   { to: "/admin/audit-logs", label: "Audit Logs", icon: ClipboardList },
+  { to: "/admin/website-settings", label: "Website Settings", icon: Settings },
 ];
 
 const routeTitles = {
   "/admin": "Dashboard Overview",
   "/admin/products": "Product Catalog",
   "/admin/products/new": "Add New Product",
-  "/admin/categories": "Category Management",
+  "/admin/sort-products": "Product Sorting",
+  "/admin/categories": "Flooring Type",
   "/admin/inventory": "Inventory Control",
   "/admin/import": "Excel Bulk Import",
   "/admin/export": "Excel Export",
   "/admin/import-history": "Import History",
   "/admin/audit-logs": "Change Audit Logs",
+  "/admin/website-settings": "Website Settings",
 };
 
 const SidebarTooltip = ({ enabled, label, children }) => {

@@ -70,8 +70,8 @@ describe("AdminLayout collapsible sidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: /open admin navigation/i }));
     expect(screen.getByRole("button", { name: /close admin navigation/i })).toBeInTheDocument();
 
-    const categoryLinks = screen.getAllByRole("link", { name: "Categories" });
-    fireEvent.click(categoryLinks[categoryLinks.length - 1]);
+    const flooringTypeLinks = screen.getAllByRole("link", { name: "Flooring Type" });
+    fireEvent.click(flooringTypeLinks[flooringTypeLinks.length - 1]);
 
     await waitFor(() => {
       expect(screen.getByText("Categories Content")).toBeInTheDocument();

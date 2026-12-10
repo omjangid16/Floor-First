@@ -6,12 +6,17 @@ import CalculatorWizard from "@/components/calculator/CalculatorWizard";
 import CalculatorResults from "@/components/calculator/CalculatorResults";
 import ProductDetailView from "@/components/ProductDetailView";
 
+const { mockUseProductsQuery, mockAddToCart } = vi.hoisted(() => ({
+  mockUseProductsQuery: vi.fn(() => ({ data: [] })),
+  mockAddToCart: vi.fn(() => true),
+}));
+
 vi.mock("@/contexts/CartContext", () => ({
-  useCart: () => ({ addToCart: vi.fn() }),
+  useCart: () => ({ addToCart: mockAddToCart }),
 }));
 
 vi.mock("@/hooks/useCatalog", () => ({
-  useProductsQuery: () => ({ data: [] }),
+  useProductsQuery: (...args) => mockUseProductsQuery(...args),
   resolveProductImage: () => "",
   formatProductPrice: (p) => ({
     price: p?.sellingPrice ?? 0,
@@ -30,18 +35,23 @@ describe("Calculator square-meter defaults and bounds (min 20, max 500)", () => 
       </MemoryRouter>
     );
 
-    // Step 1: pick SPC
+    // Step 1: verify starting price footer & unified card layout, then pick SPC
+    expect(screen.getAllByText("Starting at").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("AED 48").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("/sqm").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByText("SPC (Stone Plastic Composite)"));
     fireEvent.click(screen.getAllByRole("button", { name: /continue/i })[0]);
 
-    // Step 2: Select Pattern
+    // Step 2: Select Pattern (unified card with bottom overlay & footer)
     await screen.findByText("Select Pattern");
     const patternButtons = document.querySelectorAll(".grid button");
     fireEvent.click(patternButtons[0]);
     fireEvent.click(screen.getAllByRole("button", { name: /continue/i })[0]);
 
-    // Step 3: Select Shade
-    await screen.findByText("Select Shade");
+    // Step 3: Select Product
+    await screen.findByText("Select Product");
+    expect(screen.getAllByText("AED 48").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("/sqm").length).toBeGreaterThanOrEqual(1);
     const shadeButtons = document.querySelectorAll(".grid button");
     fireEvent.click(shadeButtons[0]);
     fireEvent.click(screen.getAllByRole("button", { name: /continue/i })[0]);
@@ -201,5 +211,74 @@ describe("Calculator square-meter defaults and bounds (min 20, max 500)", () => 
     expect(screen.getByText("Flooring (20 sqm)")).toBeInTheDocument();
     expect(screen.getByText("AED 1,076.39/sqm")).toBeInTheDocument();
     expect(screen.getAllByText("AED 21,528")).toHaveLength(2);
+  });
+
+  it("supports Without Installation and With Installation with product wastage percentages and prices on Step 5", async () => {
+    mockUseProductsQuery.mockReturnValue({
+      data: [
+        {
+          id: "spc-nordic-01",
+          name: "Nordic Herringbone SPC",
+          category: "SPC Flooring",
+          type: "vinyl",
+          sellingPrice: 65,
+          installationPrice: 40,
+          installationPriceUnit: "sqm",
+          wastageDefaultPercent: 9,
+          wastageSpecialPercent: 15,
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/calculator/vinyl"]}>
+        <Routes>
+          <Route path="/calculator/:categoryId" element={<CategoryCalculator />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    // Step 1 -> Step 2 -> Step 3 -> Step 4 -> Step 5 (50 sqm default)
+    expect(screen.getAllByText("AED 700").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("/sqm").length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByText("SPC (Stone Plastic Composite)"));
+    fireEvent.click(screen.getAllByRole("button", { name: /continue/i })[0]);
+
+    await screen.findByText("Select Pattern");
+    fireEvent.click(document.querySelectorAll(".grid button")[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /continue/i })[0]);
+
+    await screen.findByText("Select Product");
+    expect(screen.getAllByText("AED 700").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("/sqm").length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole("button", { name: "Add Light Oak to cart" }));
+    expect(mockAddToCart).toHaveBeenCalledTimes(1);
+    fireEvent.click(document.querySelectorAll(".grid button")[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /continue/i })[0]);
+
+    await screen.findByText("Enter Your Area");
+    fireEvent.click(screen.getAllByRole("button", { name: /continue/i })[0]);
+
+    // Default: Without Installation keeps the original breakdown without wastage/installation rows
+    const withoutBtn = await screen.findByRole("radio", { name: /without installation/i });
+    const withBtn = screen.getByRole("radio", { name: /with installation/i });
+    expect(withoutBtn).toHaveAttribute("aria-checked", "true");
+    expect(withBtn).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText(/Default Wastage/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Special Pattern Wastage/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Installation Charge/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText("AED 71,581").length).toBeGreaterThanOrEqual(2);
+
+    // Switch to With Installation: adds Installation Charge + Default Wastage % + Special Pattern Wastage %
+    fireEvent.click(withBtn);
+    expect(withBtn).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByText("Installation Charge").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("AED 2,000").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Default Wastage (9%)").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("AED 6,442").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Special Pattern Wastage (15%)").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("AED 10,737").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("AED 90,760").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Installation & wastage based on Nordic Herringbone SPC/i)).toBeInTheDocument();
   });
 });

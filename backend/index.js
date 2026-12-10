@@ -1,4 +1,4 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import express from "express";
 import cors from "cors";
 import morgan from "morgan";
@@ -23,10 +23,28 @@ import productRoutes from "./routes/productRoutes.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
 import adminProductRoutes from "./routes/adminProductRoutes.js";
 import adminCategoryRoutes from "./routes/adminCategoryRoutes.js";
+import websiteSettingsRoutes from "./routes/websiteSettingsRoutes.js";
+import adminWebsiteSettingsRoutes from "./routes/adminWebsiteSettingsRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const envPath = path.resolve(__dirname, ".env");
+dotenv.config({ path: envPath });
+
+// Hot-reload backend/.env changes in local development without manual restart
+if (process.env.NODE_ENV !== "production" && process.env.PORT !== "0" && fs.existsSync(envPath)) {
+  fs.watchFile(envPath, { interval: 1000 }, () => {
+    try {
+      const parsed = dotenv.parse(fs.readFileSync(envPath));
+      for (const [k, v] of Object.entries(parsed)) {
+        process.env[k] = v;
+      }
+    } catch {
+      // ignore transient read errors while file is being saved
+    }
+  });
+}
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -110,10 +128,12 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/quotes", quoteRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
+app.use("/api/website-settings", websiteSettingsRoutes);
 
 // Admin API Routes (protected + role=admin enforced)
 app.use("/api/admin/products", adminProductRoutes);
 app.use("/api/admin/categories", adminCategoryRoutes);
+app.use("/api/admin/website-settings", adminWebsiteSettingsRoutes);
 app.use("/api/ai", aiRoutes);
 
 const imageUpload = multer({

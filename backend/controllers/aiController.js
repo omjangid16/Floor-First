@@ -98,7 +98,7 @@ export const cleanupUnusedAiImagesController = async (req, res, next) => {
     let removedCount = 0;
 
     for (const rawUrl of urls) {
-      if (typeof rawUrl !== "string" || !rawUrl.startsWith("/uploads/ai-")) continue;
+      if (typeof rawUrl !== "string" || (!rawUrl.startsWith("/uploads/ai-") && !rawUrl.startsWith("https://res.cloudinary.com/"))) continue;
 
       const inUse = await Product.exists({
         $or: [
