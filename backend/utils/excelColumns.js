@@ -50,6 +50,8 @@ export const EXCEL_COLUMNS = [
   { key: "dim.palletQuantity", header: "Pallet Quantity", group: "Dimensions & Packaging", width: 15 },
 
   // Technical Specifications
+  { key: "material", header: "Material", group: "Technical Specifications", width: 22 },
+  { key: "pattern", header: "Pattern", group: "Technical Specifications", width: 24 },
   { key: "tech.baseMaterial", header: "Base Material / Composition", group: "Technical Specifications", width: 24 },
   { key: "tech.coreType", header: "Core / Construction Type", group: "Technical Specifications", width: 22 },
   { key: "tech.wearLayerThickness", header: "Wear Layer Thickness (mm)", group: "Technical Specifications", width: 24 },
@@ -205,7 +207,10 @@ export const HEADER_ALIASES = {
   "pallet quantity": "dim.palletQuantity",
 
   "base material / composition": "tech.baseMaterial",
+  "base material": "tech.baseMaterial",
   material: "material",
+  pattern: "pattern",
+  "laying pattern": "pattern",
   "core / construction type": "tech.coreType",
   "wear layer thickness (mm)": "tech.wearLayerThickness",
   "surface / wear layer thickness (mm)": "tech.wearLayerThickness",

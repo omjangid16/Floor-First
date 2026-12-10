@@ -200,7 +200,7 @@ const AiImageGeneratorPanel = ({
             AI Product Image Studio
           </h4>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            Generates 4–5 visually consistent photos (Main, Interior Room, Macro Texture, Alt Room, Lifestyle) anchored to your product specs.
+            Generates 1–5 visually consistent photos (Main, Interior Room, Macro Texture, Alt Room, Lifestyle) anchored to your product specs.
           </p>
         </div>
 
@@ -214,6 +214,9 @@ const AiImageGeneratorPanel = ({
           >
             <option value={5}>5 Images (Full Suite)</option>
             <option value={4}>4 Images</option>
+            <option value={3}>3 Images</option>
+            <option value={2}>2 Images</option>
+            <option value={1}>1 Image (Main Only)</option>
           </select>
 
           <button
@@ -244,7 +247,7 @@ const AiImageGeneratorPanel = ({
           <Loader2 className="w-5 h-5 animate-spin text-accent shrink-0" />
           <div>
             <p className="font-semibold text-foreground text-xs">
-              Generating {imageCount} consistent flooring photographs…
+              Generating {imageCount} consistent flooring {imageCount === 1 ? "photograph" : "photographs"}…
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Creating the studio main image first, then matching room & texture variations. Nothing is saved to your product until you approve below.
@@ -460,10 +463,11 @@ const AiImageGeneratorPanel = ({
               </div>
               <div>
                 <h4 className="text-sm font-bold text-foreground">
-                  Generate {imageCount} AI Product Images?
+                  Generate {imageCount} AI Product {imageCount === 1 ? "Image" : "Images"}?
                 </h4>
                 <p className="text-muted-foreground mt-1 leading-relaxed">
-                  This will call the AI image provider to create {imageCount} consistent images for{" "}
+                  This will call the AI image provider to create {imageCount} consistent{" "}
+                  {imageCount === 1 ? "image" : "images"} for{" "}
                   <strong className="text-foreground">{productContext?.name || "this product"}</strong> (
                   {productContext?.category}).
                 </p>
@@ -486,7 +490,7 @@ const AiImageGeneratorPanel = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-accent text-accent-foreground font-semibold hover:opacity-90"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                Generate {imageCount} Images
+                Generate {imageCount} {imageCount === 1 ? "Image" : "Images"}
               </button>
             </div>
           </div>

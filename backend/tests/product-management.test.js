@@ -307,6 +307,8 @@ describe("Floor-First Dynamic Product Management System API", () => {
       "SKU Code",
       "Product Name",
       "Product Type",
+      "Base Material / Composition",
+      "Compatible Laying Patterns",
       "MRP",
       "Selling Price",
       "Selling Price Unit",
@@ -315,10 +317,10 @@ describe("Floor-First Dynamic Product Management System API", () => {
       "Product Status",
       "Visible on Website?",
     ]);
-    ws.addRow(["FF-EXCEL-NEW-01", "Excel Imported Herringbone", "Parquet Flooring", 250, 199, "sqft", 80, "Yes", "Active", "Yes"]);
-    ws.addRow(["FF-SPC-TEST-01", "Nordic Oak Rigid SPC 6mm", "SPC Flooring", 120, 85, "sqm", 95, "Yes", "Active", "Yes"]);
-    ws.addRow(["FF-EXCEL-NEW-01", "Duplicate Row", "Parquet Flooring", 200, 180, "sqft", 10, "No", "Active", "Yes"]);
-    ws.addRow(["FF-BAD-PRICE", "Negative Price Row", "SPC Flooring", 100, -15, "sqft", 10, "No", "Active", "Yes"]);
+    ws.addRow(["FF-EXCEL-NEW-01", "Excel Imported Herringbone", "Parquet Flooring", "Porcelain", "Brick / Staggered", 250, 199, "sqft", 80, "Yes", "Active", "Yes"]);
+    ws.addRow(["FF-SPC-TEST-01", "Nordic Oak Rigid SPC 6mm", "SPC Flooring", "PVC vinyl", "Herringbone", 120, 85, "sqm", 95, "Yes", "Active", "Yes"]);
+    ws.addRow(["FF-EXCEL-NEW-01", "Duplicate Row", "Parquet Flooring", "Natural hardwood", "Straight", 200, 180, "sqft", 10, "No", "Active", "Yes"]);
+    ws.addRow(["FF-BAD-PRICE", "Negative Price Row", "SPC Flooring", "PVC vinyl", "Straight", 100, -15, "sqft", 10, "No", "Active", "Yes"]);
 
     const importBuf = await wb.xlsx.writeBuffer();
     const form = new FormData();
@@ -366,6 +368,8 @@ describe("Floor-First Dynamic Product Management System API", () => {
     const importedProd = await apiJson("/products/ff-excel-new-01");
     assert.equal(importedProd.status, 200);
     assert.equal(importedProd.data.sellingPrice, 199);
+    assert.equal(importedProd.data.material, "porcelain");
+    assert.equal(importedProd.data.pattern, "Staggered / Running Bond");
 
     const statsAfter = await apiJson("/admin/products/stats", { token: adminToken });
     assert.equal(statsAfter.data.overview.totalProducts, 98);

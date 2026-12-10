@@ -81,6 +81,101 @@ const normalizeEnum = (raw, allowedList) => {
   return { provided: true, valid: false, value: s };
 };
 
+const CANONICAL_MATERIAL_OPTIONS = [
+  "Clay",
+  "porcelain",
+  "Ceramic",
+  "stone",
+  "Vitrified ceramic",
+  "Marble chips",
+  "cement/resin",
+  "Pigmented cement",
+  "Natural stone",
+  "Natural hardwood",
+  "Multi-layer wood",
+  "HDF laminate",
+  "vinyl parquet",
+  "PVC vinyl",
+  "Synthetic polymer",
+  "Epoxy resin",
+  "Polyurethane resin",
+  "Resin",
+  "Methyl Methacrylate",
+  "Textile fibers",
+  "Nylon / polypropylene",
+  "Natural timber",
+];
+
+const CANONICAL_PATTERN_OPTIONS = [
+  "Straight / Grid",
+  "Staggered / Running Bond",
+  "Mosaic / Patterned",
+  "Modular / Versailles",
+  "Border & Inlay Designs",
+  "Random / Mixed Width",
+  "Parquet & Geometric Styles",
+  "Herringbone",
+  "Chevron",
+  "Other",
+];
+
+const PATTERN_ALIAS_MAP = {
+  straight: "Straight / Grid",
+  grid: "Straight / Grid",
+  "straight / grid": "Straight / Grid",
+  "brick / staggered": "Staggered / Running Bond",
+  staggered: "Staggered / Running Bond",
+  brick: "Staggered / Running Bond",
+  "running bond": "Staggered / Running Bond",
+  "staggered / running bond": "Staggered / Running Bond",
+  mosaic: "Mosaic / Patterned",
+  patterned: "Mosaic / Patterned",
+  "mosaic / patterned": "Mosaic / Patterned",
+  versailles: "Modular / Versailles",
+  modular: "Modular / Versailles",
+  "modular / versailles": "Modular / Versailles",
+  border: "Border & Inlay Designs",
+  inlay: "Border & Inlay Designs",
+  "border & inlay designs": "Border & Inlay Designs",
+  random: "Random / Mixed Width",
+  "mixed width": "Random / Mixed Width",
+  "random / mixed width": "Random / Mixed Width",
+  basketweave: "Parquet & Geometric Styles",
+  parquet: "Parquet & Geometric Styles",
+  geometric: "Parquet & Geometric Styles",
+  "parquet & geometric styles": "Parquet & Geometric Styles",
+  herringbone: "Herringbone",
+  chevron: "Chevron",
+  diagonal: "Other",
+  custom: "Other",
+  other: "Other",
+};
+
+const resolveImportedMaterial = (rawMaterial, rawBaseMaterial) => {
+  const source = safeCellString(rawMaterial) || safeCellString(rawBaseMaterial);
+  if (!source) return "";
+  const exact = CANONICAL_MATERIAL_OPTIONS.find((m) => m.toLowerCase() === source.toLowerCase());
+  return exact || source;
+};
+
+const resolveImportedPattern = (rawPattern, rawCompatiblePatterns) => {
+  let candidate = safeCellString(rawPattern);
+  if (!candidate && rawCompatiblePatterns) {
+    const firstToken = safeCellString(rawCompatiblePatterns)
+      .split(/[;,]/)
+      .map((s) => s.trim())
+      .filter(Boolean)[0];
+    if (firstToken && firstToken.toLowerCase() !== "not applicable") {
+      candidate = firstToken;
+    }
+  }
+  if (!candidate) return "";
+  const lower = candidate.toLowerCase();
+  if (PATTERN_ALIAS_MAP[lower]) return PATTERN_ALIAS_MAP[lower];
+  const exact = CANONICAL_PATTERN_OPTIONS.find((p) => p.toLowerCase() === lower);
+  return exact || candidate;
+};
+
 const getProductExportValue = (product, key) => {
   if (key.startsWith("dim.")) {
     return product.dimensions?.[key.slice(4)] ?? "";
@@ -219,6 +314,8 @@ export const downloadImportTemplate = async (req, res, next) => {
         "dim.coverageUnit": "sqm",
         "dim.packagingUnit": "box",
         "tech.baseMaterial": "Stone Plastic Composite",
+        material: "PVC vinyl",
+        pattern: "Straight / Grid",
         "tech.wearLayerThickness": "0.5",
         finish: "Matt",
         installationOption: "Click-lock / Floating",
@@ -730,6 +827,9 @@ export const previewExcelImport = async (req, res, next) => {
         resolvedType = matchedCat.parentCategory?.legacyId || matchedCat.parentCategory?.slug || matchedCat.legacyId || resolvedType;
       }
 
+      const importedMaterial = resolveImportedMaterial(rawObj.material, rawObj["tech.baseMaterial"]);
+      const importedPattern = resolveImportedPattern(rawObj.pattern, rawObj.compatibleLayingPatterns);
+
       const normalizedDoc = {
         ...(rawObj.id ? { id: rawObj.id } : {}),
         sku,
@@ -782,7 +882,8 @@ export const previewExcelImport = async (req, res, next) => {
         ...(rawObj.supplierCode ? { supplierCode: rawObj.supplierCode } : {}),
         ...(rawObj.supplierProductRef ? { supplierProductRef: rawObj.supplierProductRef } : {}),
         ...(rawObj.sampleSku ? { sampleSku: rawObj.sampleSku } : {}),
-        ...(rawObj.material ? { material: rawObj.material } : {}),
+        ...(importedMaterial ? { material: importedMaterial } : {}),
+        ...(importedPattern ? { pattern: importedPattern } : {}),
         ...(rawObj.finish ? { finish: rawObj.finish } : {}),
         ...(rawObj.installationOption ? { installationOption: rawObj.installationOption } : {}),
         ...(rawObj.waterResistance ? { waterResistance: rawObj.waterResistance } : {}),

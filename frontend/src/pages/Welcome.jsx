@@ -13,7 +13,7 @@ const slides = [{
   description: "Premium flooring solutions crafted for modern homes, offices, and commercial spaces across the UAE."
 }, {
   image: onboardBrowse,
-  tag: "Explore",
+  tag: "Explore", 
   title: "Browse &\nCompare",
   description: "Discover materials, patterns, and finishes. Find the perfect flooring that matches your vision and budget."
 }, {

@@ -670,4 +670,115 @@ describe("AI-Powered Product Description & Image Generation API", () => {
     assert.equal(cleanupRes.data.removedCount, 1);
     assert.equal(cloudinaryDeletes, 1);
   });
+
+  it("respects smaller image batch counts (1, 2, 3) instead of forcing 4+", async () => {
+    clearAiProviderEnv();
+    process.env.AI_IMAGE_PROVIDER = "cloudflare";
+    process.env.CLOUDFLARE_API_KEY = "cf-test-api-key";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "cf-account-123";
+
+    let cfCalls = 0;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith("https://api.cloudflare.com/")) {
+        cfCalls++;
+        return new Response(
+          JSON.stringify({ success: true, result: { image: SAMPLE_PNG_BASE64 } }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return realFetch(url, init);
+    };
+
+    const oneRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 1,
+        product: { name: "Single Main Marble", category: "Marble" },
+      },
+    });
+    assert.equal(oneRes.status, 200);
+    assert.equal(oneRes.data.images.length, 1);
+    assert.equal(oneRes.data.images[0].variationKey, "main");
+    assert.equal(cfCalls, 1);
+    createdUploadFiles.push(oneRes.data.images[0].url);
+
+    const threeRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 3,
+        product: { name: "Three Suite Oak", category: "SPC Flooring" },
+      },
+    });
+    assert.equal(threeRes.status, 200);
+    assert.equal(threeRes.data.images.length, 3);
+    assert.deepEqual(
+      threeRes.data.images.map((i) => i.variationKey),
+      ["main", "interior", "texture"]
+    );
+    assert.equal(cfCalls, 4);
+    threeRes.data.images.forEach((img) => createdUploadFiles.push(img.url));
+  });
+
+  it("tailors AI image generation prompts to specialized product usage such as Horse Stable Mat and Outdoor Decking", async () => {
+    clearAiProviderEnv();
+    process.env.AI_IMAGE_PROVIDER = "cloudflare";
+    process.env.CLOUDFLARE_API_KEY = "cf-test-api-key";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "cf-account-123";
+
+    const capturedPrompts = [];
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith("https://api.cloudflare.com/")) {
+        const parsed = JSON.parse(init.body);
+        capturedPrompts.push(parsed.prompt);
+        return new Response(
+          JSON.stringify({ success: true, result: { image: SAMPLE_PNG_BASE64 } }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return realFetch(url, init);
+    };
+
+    const stableRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 3,
+        product: {
+          name: "Horse Stable Mat",
+          category: "Rubber Tiles",
+          material: "Synthetic polymer",
+          useCases: ["Horse Stables", "Equestrian Barns"],
+          space: ["industrial"],
+        },
+      },
+    });
+    assert.equal(stableRes.status, 200);
+    stableRes.data.images.forEach((img) => createdUploadFiles.push(img.url));
+
+    assert.equal(capturedPrompts.length, 3);
+    assert.ok(capturedPrompts[1].toLowerCase().includes("equestrian"));
+    assert.ok(!capturedPrompts[1].toLowerCase().includes("sofa"));
+    assert.ok(capturedPrompts[2].toLowerCase().includes("traction/grip"));
+
+    capturedPrompts.length = 0;
+    const outdoorRes = await apiJson("/ai/generate-images", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        count: 2,
+        product: {
+          name: "Teak WPC Decking",
+          category: "WPC Decking",
+          indoorOutdoorUse: "Outdoor",
+          useCases: ["Terraces", "Poolside"],
+        },
+      },
+    });
+    assert.equal(outdoorRes.status, 200);
+    outdoorRes.data.images.forEach((img) => createdUploadFiles.push(img.url));
+    assert.ok(capturedPrompts[1].toLowerCase().includes("outdoor patio"));
+    assert.ok(!capturedPrompts[1].toLowerCase().includes("sofa"));
+  });
 });

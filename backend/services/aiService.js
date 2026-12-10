@@ -18,9 +18,9 @@ export const AI_IMAGE_VARIATIONS = [
   {
     key: "interior",
     order: 2,
-    label: "Interior Room Visualization",
+    label: "In-Use Scene Visualization",
     kind: "installation",
-    description: "Flooring installed in a modern residential room with realistic daylight and furniture.",
+    description: "Product installed in its target real-world usage environment.",
   },
   {
     key: "texture",
@@ -32,9 +32,9 @@ export const AI_IMAGE_VARIATIONS = [
   {
     key: "alt_interior",
     order: 4,
-    label: "Alternative Interior Visualization",
+    label: "Alternate Environment View",
     kind: "installation",
-    description: "Same flooring installed in an alternate room layout and warm ambient lighting.",
+    description: "Wide-angle view in a complementary target application setting.",
   },
   {
     key: "lifestyle",
@@ -640,6 +640,12 @@ export const generateProductDescriptions = async (rawProductInput) => {
 };
 
 const buildVisualIdentityPrompt = (ctx) => {
+  const usageContext = ctx.useCases.length
+    ? ctx.useCases.join(", ")
+    : ctx.targetApplications.length
+    ? ctx.targetApplications.join(", ")
+    : "";
+
   const details = [
     `${ctx.category} product named "${ctx.name}"`,
     ctx.productForm ? `form: ${ctx.productForm}` : "",
@@ -649,6 +655,8 @@ const buildVisualIdentityPrompt = (ctx) => {
     ctx.finish ? `surface finish: ${ctx.finish}` : "",
     ctx.pattern ? `pattern: ${ctx.pattern}` : "",
     ctx.surfaceTexture ? `texture: ${ctx.surfaceTexture}` : "",
+    ctx.indoorOutdoorUse ? `environment: ${ctx.indoorOutdoorUse}` : "",
+    usageContext ? `intended use: ${usageContext}` : "",
     ctx.length && ctx.width
       ? `module proportion ${ctx.length}${ctx.dimensionUnit} x ${ctx.width}${ctx.dimensionUnit}`
       : "",
@@ -657,8 +665,202 @@ const buildVisualIdentityPrompt = (ctx) => {
   return `Product visual identity: ${details.join("; ")}. Keep color, grain, surface pattern, shade, sheen, and texture strictly uniform.`;
 };
 
+const resolveUsageSceneProfile = (ctx) => {
+  const usageLabels = [...ctx.useCases, ...ctx.tags].filter(Boolean);
+  const explicitUsage = usageLabels.length > 0 ? usageLabels.join(", ") : "";
+  const corpus = [
+    ctx.name,
+    ctx.category,
+    ctx.type,
+    explicitUsage,
+    ctx.targetApplications.join(" "),
+    ctx.additionalFeatures,
+    ctx.indoorOutdoorUse,
+    ctx.material,
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const isRoll = /roll|sheet|carpet/i.test(`${ctx.productForm} ${ctx.category} ${ctx.name}`);
+  const isResinPour = /epoxy|polyurethane|\bpu\b|mma|self-level|microtopping|screed|liquid/i.test(
+    `${ctx.category} ${ctx.material} ${ctx.productForm} ${ctx.name}`
+  );
+  const isMat = /\bmat\b|rubber/i.test(`${ctx.name} ${ctx.category} ${ctx.material}`);
+
+  const sampleFormLabel = isResinPour
+    ? "smooth cured flooring sample board showcasing seamless resin finish and thickness"
+    : isRoll
+    ? "partially unrolled flooring sheet/roll sample showing top surface and backing thickness"
+    : isMat
+    ? "single heavy-duty protective flooring mat/tile sample showing textured grip surface and beveled edges"
+    : "single sample plank/tile assembly angled slightly";
+
+  const surfaceDetailClause = isResinPour
+    ? "seamless cured coat sheen, subtle aggregate or metallic depth, and uniform surface finish"
+    : isMat
+    ? "molded traction/grip surface relief, dense rubber/elastomer texture, and heavy-duty edge joints"
+    : "authentic surface texture, natural wood/stone/weave grain, bevel edge joints, and true matte/gloss finish";
+
+  if (/\b(horse|stable|equestrian|barn|livestock|cattle|animal|stall)\b/.test(corpus)) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed flat across a clean wooden-and-steel horse stable aisle and stall bay inside a bright, well-ventilated equestrian barn with stall doors in the background and natural barn daylight, flooring occupying the foreground visual focus",
+      alternateScene:
+        "installed in a practical equestrian barn grooming and wash area with tidy timber framing, metal tie rings, and crisp natural lighting showcasing the heavy-duty traction mat surface from a wide perspective",
+      showcaseScene:
+        "installed throughout a spacious modern equestrian stable facility and horse barn walkway with clean architectural timber beams and clear floor visibility",
+    };
+  }
+
+  if (/\b(padel|tennis|basketball|badminton|pickleball|running track|athletic|track|sports?|court|stadium)\b/.test(corpus)) {
+    const sportSpecific = /\bpadel|tennis\b/.test(corpus)
+      ? "a bright modern sports court enclosed by glass walls and steel mesh with clean court line markings"
+      : /\brunning track|athletic|track\b/.test(corpus)
+      ? "an athletic running track facility with crisp painted lane lines and stadium daylight"
+      : "a clean indoor athletic sports hall / court with overhead arena lighting and crisp court perimeter lines";
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene: `installed evenly across ${sportSpecific}, with the athletic flooring surface occupying the foreground visual focus`,
+      alternateScene: `installed across a multi-purpose sports court and athletic training zone from a wide low-angle perspective highlighting seam precision and shock-absorbing surface texture`,
+      showcaseScene: `installed in a flagship professional athletic and sports club facility under crisp daylight and stadium lighting with the continuous court flooring clearly visible`,
+    };
+  }
+
+  if (/\b(gym|fitness|crossfit|weight|barbell|dumbbell|workout)\b/.test(corpus)) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed across a modern strength and fitness gym floor with power racks, weight plates, and bright daylight windows, flooring occupying the foreground visual focus",
+      alternateScene:
+        "installed in a commercial gym functional training and free-weights zone with sleek overhead gym lighting showing full interlocking tile alignment from a wide perspective",
+      showcaseScene:
+        "installed across a high-end athletic performance studio and commercial fitness center with large glass windows and clean equipment layout",
+    };
+  }
+
+  if (/\b(dance|ballet|choreography)\b/.test(corpus)) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed smoothly across a bright contemporary dance studio with wall-to-wall mirrors, ballet barre, and natural studio daylight, floor occupying the foreground focus",
+      alternateScene:
+        "installed inside a performing arts rehearsal hall with soft overhead studio lighting showcasing seamless marley/performance floor surface",
+      showcaseScene:
+        "installed in an architectural conservatory dance studio with expansive mirrors and clean natural daylight",
+    };
+  }
+
+  if (/\b(garage|automotive|detailing|workshop|auto|mechanic)\b/.test(corpus)) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed neatly across a clean automotive detailing bay and luxury residential garage floor with sleek tool cabinets and bright overhead LED bay lighting, flooring in foreground visual focus",
+      alternateScene:
+        "installed in a modern vehicle workshop and car storage bay showcasing crisp interlocking tile seams under bright architectural garage lighting",
+      showcaseScene:
+        "installed throughout a high-end collector garage and automotive showroom with glass partition walls and dramatic studio lighting",
+    };
+  }
+
+  if (/\b(warehouse|factory|industrial|logistics|forklift|plant|manufacturing|cold storage|hangar)\b/.test(corpus) || ctx.type === "resin") {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed seamlessly across a clean high-bay industrial warehouse and modern facility floor with organized steel racking in the background and crisp overhead LED lighting, flooring in the foreground focus",
+      alternateScene:
+        "installed in a clean light-manufacturing workshop / commercial logistics corridor showcasing high-durability continuous industrial flooring from a wide perspective",
+      showcaseScene:
+        "installed across an expansive modern industrial workspace and architectural logistics center with high ceilings and bright daylight clerestory windows",
+    };
+  }
+
+  if (/\b(playground|play area|kids|daycare|school)\b/.test(corpus)) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed cleanly across a safe, sunlit outdoor recreational playground pad / kids play area with clean perimeter borders and natural daylight, cushioned flooring in foreground focus",
+      alternateScene:
+        "installed in a bright modern indoor children's activity center and school playroom with soft natural lighting showing tile seams cleanly",
+      showcaseScene:
+        "installed across a landscaped community playground and family recreation park with clear safety surfacing in the foreground",
+    };
+  }
+
+  const isOutdoorOnly =
+    ctx.indoorOutdoorUse.toLowerCase() === "outdoor" ||
+    ctx.type === "outdoor" ||
+    /\b(decking|paver|terrace|patio|poolside|garden|exterior|balcony|courtyard|rooftop)\b/.test(corpus);
+
+  if (isOutdoorOnly) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed cleanly across a sunlit modern outdoor patio terrace and landscaped courtyard with architectural greenery and pergola shade in warm natural daylight, flooring occupying foreground focus",
+      alternateScene:
+        "installed along an outdoor poolside deck / villa garden walkway during golden-hour natural light showcasing full continuous weather-resistant pattern from a wide perspective",
+      showcaseScene:
+        "installed across an upscale architectural outdoor rooftop lounge or villa garden terrace with coastal daylight and contemporary outdoor seating",
+    };
+  }
+
+  if (/\b(office|corporate|workspace|boardroom|retail|store|boutique|showroom|clinic|hospital)\b/.test(corpus) || ctx.targetApplications.includes("commercial")) {
+    const contextDesc = explicitUsage || "modern corporate office interior and commercial workspace";
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene: `installed seamlessly across a clean ${contextDesc} with floor-to-ceiling architectural glass and minimalist furnishings, flooring occupying the foreground visual focus`,
+      alternateScene: `installed in a sleek commercial reception / office hallway space with warm architectural recessed lighting showcasing full continuous floor pattern from a wide perspective`,
+      showcaseScene: `installed across an expansive architectural commercial showroom or executive workspace with designer seating and natural daylight`,
+    };
+  }
+
+  if (/\b(hotel|hospitality|lobby|resort|restaurant|cafe|dining)\b/.test(corpus) || ctx.targetApplications.includes("hospitality")) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene:
+        "installed seamlessly across an upscale boutique hotel lobby / hospitality lounge with warm architectural daylight and sculpted seating, flooring occupying foreground focus",
+      alternateScene:
+        "installed in a refined restaurant or hotel corridor space with warm ambient evening lighting showing continuous flooring pattern from a wide perspective",
+      showcaseScene:
+        "installed across an expansive luxury resort atrium and hospitality showcase with tall glass facades and warm designer lighting",
+    };
+  }
+
+  if (explicitUsage) {
+    return {
+      sampleFormLabel,
+      surfaceDetailClause,
+      primaryScene: `installed seamlessly in an appropriate real-world ${explicitUsage} environment tailored to "${ctx.name}", with realistic architectural lighting and the flooring surface occupying the foreground visual focus`,
+      alternateScene: `installed in an alternate functional ${explicitUsage} setting from a wide perspective showcasing full continuous floor pattern and realistic everyday lighting`,
+      showcaseScene: `installed across a flagship architectural ${explicitUsage} showcase highlighting surface performance, realistic scale, and installation quality`,
+    };
+  }
+
+  return {
+    sampleFormLabel,
+    surfaceDetailClause,
+    primaryScene:
+      "installed seamlessly across the floor of a bright modern residential living room with natural daylight from tall windows, contemporary minimalist sofa and coffee table, flooring occupying the foreground visual focus",
+    alternateScene:
+      "installed in a sleek dining or kitchen/hallway space with warm recessed evening and ambient lighting, wooden or stone cabinetry, showcasing full continuous floor pattern from a wide perspective",
+    showcaseScene:
+      "installed across an expansive open-plan architectural lounge or boutique commercial showroom with warm architectural lighting, designer lounge chairs, and floor-to-ceiling glass",
+  };
+};
+
 const buildImageVariationPrompt = (ctx, variationKey, hasReferenceImage = false) => {
   const identity = buildVisualIdentityPrompt(ctx);
+  const scene = resolveUsageSceneProfile(ctx);
   const constraints =
     "Photorealistic commercial photography, sharp architectural detail, true-to-life surface texture, strictly no text, no watermarks, no brand logos, no price tags, no measurement labels, no warped tile/plank edges.";
   const referenceClause = hasReferenceImage
@@ -667,15 +869,15 @@ const buildImageVariationPrompt = (ctx, variationKey, hasReferenceImage = false)
 
   switch (variationKey) {
     case "main":
-      return `E-commerce hero studio product photograph of ${identity} Neatly arranged single sample board/panel/tile assembly angled slightly on a clean pure light warm-white studio background, soft directional shadow, crisp edge definition. ${constraints}`;
+      return `E-commerce hero studio product photograph of ${identity} Neatly arranged ${scene.sampleFormLabel} on a clean pure light warm-white studio background, soft directional shadow, crisp edge definition. ${constraints}`;
     case "interior":
-      return `Realistic architectural interior photograph of ${identity} ${referenceClause} Installed seamlessly across the floor of a bright modern residential living room with natural daylight from tall windows, contemporary minimalist sofa and coffee table, flooring occupies the foreground visual focus. ${constraints}`;
+      return `Realistic architectural photograph of ${identity} ${referenceClause} ${scene.primaryScene}. ${constraints}`;
     case "texture":
-      return `High-resolution macro close-up surface photograph of ${identity} ${referenceClause} Overhead 45-degree close shot showing authentic surface texture, natural wood/stone/weave grain, bevel edge joints, and true matte/gloss finish under crisp studio lighting. ${constraints}`;
+      return `High-resolution macro close-up surface photograph of ${identity} ${referenceClause} Overhead 45-degree close shot showing ${scene.surfaceDetailClause} under crisp studio lighting. ${constraints}`;
     case "alt_interior":
-      return `Realistic interior architectural photograph of ${identity} ${referenceClause} Installed in a sleek dining or kitchen/hallway space with warm recessed evening and ambient lighting, wooden or stone cabinetry, showcasing full continuous floor pattern from a wide perspective. ${constraints}`;
+      return `Realistic architectural wide-angle photograph of ${identity} ${referenceClause} ${scene.alternateScene}. ${constraints}`;
     case "lifestyle":
-      return `Upscale luxury architectural showcase photograph of ${identity} ${referenceClause} Installed across an expansive open-plan penthouse lounge or boutique commercial showroom with warm architectural lighting, designer lounge chairs, and floor-to-ceiling glass. ${constraints}`;
+      return `Upscale realistic showcase photograph of ${identity} ${referenceClause} ${scene.showcaseScene}. ${constraints}`;
     default:
       return `${identity} ${constraints}`;
   }
@@ -985,7 +1187,7 @@ const callConfiguredSingleImage = (args) => {
 };
 
 /**
- * Generates 4–5 consistent flooring images anchored on the Main Product Image.
+ * Generates 1–5 consistent flooring images anchored on the Main Product Image.
  * Stores every valid generated image in permanent storage (Cloudinary or /uploads/ai-*).
  */
 export const generateProductImages = async (rawProductInput, options = {}) => {
@@ -997,7 +1199,7 @@ export const generateProductImages = async (rawProductInput, options = {}) => {
     throw createAiError("Product Name and Product Category are required before generating images.", 400);
   }
 
-  const requestedCount = Math.min(5, Math.max(4, Number(options.count) || 5));
+  const requestedCount = Math.min(5, Math.max(1, Number(options.count) || 5));
   const targetVariations = AI_IMAGE_VARIATIONS.slice(0, requestedCount);
 
   const results = [];

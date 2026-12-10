@@ -121,18 +121,19 @@ const ScrollableDropdown = ({
       : { value: String(opt), label: String(opt) }
   );
 
+  const normalizedValue = String(value ?? "").trim();
   const hasCurrent =
-    value !== undefined &&
-    value !== null &&
-    String(value) !== "" &&
-    normalizedOptions.some((o) => o.value === String(value));
+    normalizedValue !== "" &&
+    normalizedOptions.some((o) => o.value.toLowerCase() === normalizedValue.toLowerCase());
 
   const displayOptions =
-    value !== undefined && value !== null && String(value) !== "" && !hasCurrent
-      ? [{ value: String(value), label: String(value) }, ...normalizedOptions]
+    normalizedValue !== "" && !hasCurrent
+      ? [{ value: normalizedValue, label: normalizedValue }, ...normalizedOptions]
       : normalizedOptions;
 
-  const selectedOption = displayOptions.find((o) => o.value === String(value ?? ""));
+  const selectedOption = displayOptions.find(
+    (o) => o.value.toLowerCase() === normalizedValue.toLowerCase()
+  );
 
   return (
     <div ref={containerRef} className="relative">
@@ -181,7 +182,8 @@ const ScrollableDropdown = ({
             </button>
           )}
           {displayOptions.map((opt) => {
-            const selected = String(value ?? "") === opt.value;
+            const selected =
+              normalizedValue !== "" && opt.value.toLowerCase() === normalizedValue.toLowerCase();
             return (
               <button
                 key={opt.value}
@@ -480,9 +482,19 @@ const buildFormStateFromProduct = (p, { isClone = false } = {}) => {
     sampleSku: isClone ? "" : p.sampleSku || "",
     sampleStockQuantity: isClone ? "0" : String(p.sampleStockQuantity ?? 0),
 
-    material: p.material || "",
+    material: (() => {
+      const rawMat = String(p.material || p.technicalSpecs?.baseMaterial || "").trim();
+      if (!rawMat) return "";
+      return MATERIAL_OPTIONS.find((m) => m.toLowerCase() === rawMat.toLowerCase()) || rawMat;
+    })(),
     finish: p.finish || "",
-    pattern: p.pattern || "",
+    pattern: (() => {
+      const rawPat = String(
+        p.pattern || (Array.isArray(p.compatibleLayingPatterns) ? p.compatibleLayingPatterns[0] : "") || ""
+      ).trim();
+      if (!rawPat) return "";
+      return PATTERN_OPTIONS.find((pat) => pat.toLowerCase() === rawPat.toLowerCase()) || rawPat;
+    })(),
     warranty: p.warranty || "",
     durabilityScore: String(p.durabilityScore ?? 8),
     maintenanceScore: String(p.maintenanceScore ?? 8),
