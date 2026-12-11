@@ -106,8 +106,8 @@ export const getAiConfig = () => {
         ? rawTextModel
         : (process.env.GEMINI_TEXT_MODEL || "gemini-3.1-flash-lite-preview").trim()
       : rawTextModel && !rawTextModel.startsWith("gemini-") && !rawTextModel.startsWith("@cf/")
-      ? rawTextModel
-      : "gpt-4o-mini";
+        ? rawTextModel
+        : "gpt-4o-mini";
 
   const rawImageModel = (process.env.AI_IMAGE_MODEL || "").trim();
   const imageModel =
@@ -116,15 +116,15 @@ export const getAiConfig = () => {
         ? rawImageModel
         : cloudflareImageModel
       : imageProvider === "gemini"
-      ? rawImageModel &&
-        !rawImageModel.startsWith("gpt-") &&
-        !rawImageModel.startsWith("dall-e") &&
-        !rawImageModel.startsWith("@cf/")
-        ? rawImageModel
-        : (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image").trim()
-      : rawImageModel && !rawImageModel.startsWith("gemini-") && !rawImageModel.startsWith("@cf/")
-      ? rawImageModel
-      : "gpt-image-1";
+        ? rawImageModel &&
+          !rawImageModel.startsWith("gpt-") &&
+          !rawImageModel.startsWith("dall-e") &&
+          !rawImageModel.startsWith("@cf/")
+          ? rawImageModel
+          : (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image").trim()
+        : rawImageModel && !rawImageModel.startsWith("gemini-") && !rawImageModel.startsWith("@cf/")
+          ? rawImageModel
+          : "gpt-image-1";
 
   const isGptImage = imageModel.startsWith("gpt-image");
   const defaultQuality = isGptImage ? "medium" : "standard";
@@ -215,9 +215,9 @@ export const sanitizeProductContext = (raw = {}) => {
 
   const customSpecs = Array.isArray(raw.customSpecifications)
     ? raw.customSpecifications
-        .filter((s) => s && capString(s.key, 60) && capString(s.value, 140))
-        .slice(0, 12)
-        .map((s) => ({ key: capString(s.key, 60), value: capString(s.value, 140) }))
+      .filter((s) => s && capString(s.key, 60) && capString(s.value, 140))
+      .slice(0, 12)
+      .map((s) => ({ key: capString(s.key, 60), value: capString(s.value, 140) }))
     : [];
 
   return {
@@ -270,8 +270,8 @@ const buildSpecLines = (ctx) => {
     ctx.length && ctx.width
       ? `${ctx.length} × ${ctx.width}${ctx.thickness ? ` × ${ctx.thickness}` : ""} ${ctx.dimensionUnit}`
       : ctx.thickness
-      ? `${ctx.thickness} ${ctx.dimensionUnit} thickness`
-      : "";
+        ? `${ctx.thickness} ${ctx.dimensionUnit} thickness`
+        : "";
 
   const pairs = [
     ["Product Name", ctx.name],
@@ -589,23 +589,23 @@ export const generateProductDescriptions = async (rawProductInput) => {
   const systemPrompt = (
     config.textProvider === "gemini"
       ? [
-          ...baseRules,
-          "5. Match the JSON schema strictly: shortDescription (max 220 chars), description (2-3 crisp paragraphs separated by \\n\\n, plain prose), keyFeatures (4-6 bullets), benefits (3-5 bullets), recommendedApplications (3-6 tags), seoTitle (max 65 chars), seoDescription (max 160 chars), seoKeywords (6-10 phrases).",
-        ]
+        ...baseRules,
+        "5. Match the JSON schema strictly: shortDescription (max 220 chars), description (2-3 crisp paragraphs separated by \\n\\n, plain prose), keyFeatures (4-6 bullets), benefits (3-5 bullets), recommendedApplications (3-6 tags), seoTitle (max 65 chars), seoDescription (max 160 chars), seoKeywords (6-10 phrases).",
+      ]
       : [
-          ...baseRules,
-          "5. Output ONLY valid JSON with these exact keys:",
-          JSON.stringify({
-            shortDescription: "1-2 crisp sentences (max 220 characters).",
-            description: "2-3 cohesive paragraphs separated by double newlines (plain prose, no markdown headings).",
-            keyFeatures: ["4 to 6 concise factual bullet points"],
-            benefits: ["3 to 5 concise customer benefits tied to the stated attributes"],
-            recommendedApplications: ["3 to 6 practical room or building applications"],
-            seoTitle: "Compelling SEO title (max 65 characters)",
-            seoDescription: "Compelling SEO meta description (max 160 characters)",
-            seoKeywords: ["6 to 10 relevant search phrases"],
-          }),
-        ]
+        ...baseRules,
+        "5. Output ONLY valid JSON with these exact keys:",
+        JSON.stringify({
+          shortDescription: "1-2 crisp sentences (max 220 characters).",
+          description: "2-3 cohesive paragraphs separated by double newlines (plain prose, no markdown headings).",
+          keyFeatures: ["4 to 6 concise factual bullet points"],
+          benefits: ["3 to 5 concise customer benefits tied to the stated attributes"],
+          recommendedApplications: ["3 to 6 practical room or building applications"],
+          seoTitle: "Compelling SEO title (max 65 characters)",
+          seoDescription: "Compelling SEO meta description (max 160 characters)",
+          seoKeywords: ["6 to 10 relevant search phrases"],
+        }),
+      ]
   ).join("\n");
 
   const userPrompt = `Generate complete flooring e-commerce product content based ONLY on these confirmed details:\n\n${specLines}`;
@@ -643,8 +643,8 @@ const buildVisualIdentityPrompt = (ctx) => {
   const usageContext = ctx.useCases.length
     ? ctx.useCases.join(", ")
     : ctx.targetApplications.length
-    ? ctx.targetApplications.join(", ")
-    : "";
+      ? ctx.targetApplications.join(", ")
+      : "";
 
   const details = [
     `${ctx.category} product named "${ctx.name}"`,
@@ -690,16 +690,16 @@ const resolveUsageSceneProfile = (ctx) => {
   const sampleFormLabel = isResinPour
     ? "smooth cured flooring sample board showcasing seamless resin finish and thickness"
     : isRoll
-    ? "partially unrolled flooring sheet/roll sample showing top surface and backing thickness"
-    : isMat
-    ? "single heavy-duty protective flooring mat/tile sample showing textured grip surface and beveled edges"
-    : "single sample plank/tile assembly angled slightly";
+      ? "partially unrolled flooring sheet/roll sample showing top surface and backing thickness"
+      : isMat
+        ? "single heavy-duty protective flooring mat/tile sample showing textured grip surface and beveled edges"
+        : "single sample plank/tile assembly angled slightly";
 
   const surfaceDetailClause = isResinPour
     ? "seamless cured coat sheen, subtle aggregate or metallic depth, and uniform surface finish"
     : isMat
-    ? "molded traction/grip surface relief, dense rubber/elastomer texture, and heavy-duty edge joints"
-    : "authentic surface texture, natural wood/stone/weave grain, bevel edge joints, and true matte/gloss finish";
+      ? "molded traction/grip surface relief, dense rubber/elastomer texture, and heavy-duty edge joints"
+      : "authentic surface texture, natural wood/stone/weave grain, bevel edge joints, and true matte/gloss finish";
 
   if (/\b(horse|stable|equestrian|barn|livestock|cattle|animal|stall)\b/.test(corpus)) {
     return {
@@ -718,8 +718,8 @@ const resolveUsageSceneProfile = (ctx) => {
     const sportSpecific = /\bpadel|tennis\b/.test(corpus)
       ? "a bright modern sports court enclosed by glass walls and steel mesh with clean court line markings"
       : /\brunning track|athletic|track\b/.test(corpus)
-      ? "an athletic running track facility with crisp painted lane lines and stadium daylight"
-      : "a clean indoor athletic sports hall / court with overhead arena lighting and crisp court perimeter lines";
+        ? "an athletic running track facility with crisp painted lane lines and stadium daylight"
+        : "a clean indoor athletic sports hall / court with overhead arena lighting and crisp court perimeter lines";
     return {
       sampleFormLabel,
       surfaceDetailClause,
@@ -1161,10 +1161,10 @@ const callCloudflareSingleImage = async ({ config, prompt }) => {
     typeof data?.result?.image === "string"
       ? data.result.image
       : typeof data?.result?.b64_json === "string"
-      ? data.result.b64_json
-      : typeof data?.result === "string"
-      ? data.result
-      : "";
+        ? data.result.b64_json
+        : typeof data?.result === "string"
+          ? data.result
+          : "";
 
   if (!rawBase64) {
     throw createAiError("Cloudflare Workers AI returned no usable image data.", 502);

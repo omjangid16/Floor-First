@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -23,6 +24,7 @@ import OurWorks from "./pages/OurWorks";
 import ProjectDetail from "./pages/ProjectDetail";
 import GetQuote from "./pages/GetQuote";
 import HelpCenter from "./pages/HelpCenter";
+import Resources from "./pages/Resources";
 import Contact from "./pages/Contact";
 import Welcome from "./pages/Welcome";
 import SignIn from "./pages/SignIn";
@@ -70,6 +72,10 @@ const AppLayout = () => {
   const isProfile = location.pathname.startsWith("/profile");
   const hideChrome = isAuth || isAdmin;
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname, location.search]);
+
   return (
     <>
       {!hideChrome && <Navbar />}
@@ -92,7 +98,7 @@ const AppLayout = () => {
           <Route path="/our-works/:id" element={<ProjectDetail />} />
           <Route path="/get-quote" element={<GetQuote />} />
           <Route path="/help-center" element={<HelpCenter />} />
-          <Route path="/resources" element={<HelpCenter />} />
+          <Route path="/resources" element={<Resources />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/welcome" element={<Welcome />} />
           <Route path="/sign-in" element={<SignIn />} />

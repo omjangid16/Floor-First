@@ -5,6 +5,7 @@ import api from "@/lib/api";
 const CartContext = createContext(undefined);
 
 const GUEST_CART_KEY = "ff_guest_cart";
+const SAMPLE_CART_KEY = "ff_sample_cart";
 
 const loadGuestCart = () => {
   try {
@@ -15,9 +16,28 @@ const loadGuestCart = () => {
   }
 };
 
+const loadSampleCart = () => {
+  try {
+    const raw = localStorage.getItem(SAMPLE_CART_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveSampleCart = (next) => {
+  try {
+    localStorage.setItem(SAMPLE_CART_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage failures
+  }
+};
+
 export const CartProvider = ({ children }) => {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
+  const [sampleItems, setSampleItems] = useState(() => loadSampleCart());
   const [loading, setLoading] = useState(false);
   const hydrated = useRef(false);
 
@@ -255,6 +275,47 @@ export const CartProvider = ({ children }) => {
     );
   }, []);
 
+  const addToSampleCart = useCallback((product, variantLabel = "") => {
+    if (!product?.id) return;
+    setSampleItems((prev) => {
+      const normalizedVariant = String(variantLabel || "").trim();
+      const exists = prev.some(
+        (s) => s.product?.id === product.id && (s.variantLabel || "") === normalizedVariant
+      );
+      if (exists) return prev;
+      const next = [
+        ...prev,
+        {
+          id: `${product.id}${normalizedVariant ? `::${normalizedVariant}` : ""}`,
+          product,
+          variantLabel: normalizedVariant,
+          addedAt: new Date().toISOString(),
+        },
+      ];
+      saveSampleCart(next);
+      return next;
+    });
+  }, []);
+
+  const removeFromSampleCart = useCallback((sampleIdOrProductId) => {
+    setSampleItems((prev) => {
+      const next = prev.filter(
+        (s) => s.id !== sampleIdOrProductId && s.product?.id !== sampleIdOrProductId
+      );
+      saveSampleCart(next);
+      return next;
+    });
+  }, []);
+
+  const clearSampleCart = useCallback(() => {
+    setSampleItems([]);
+    try {
+      localStorage.removeItem(SAMPLE_CART_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const clearCart = useCallback(() => {
     setItems([]);
     if (user) {
@@ -264,7 +325,7 @@ export const CartProvider = ({ children }) => {
     }
   }, [user]);
 
-  const totalItems = items.length;
+  const totalItems = items.length + sampleItems.length;
   const hasUnavailableItems = items.some((i) => Boolean(i.availabilityIssue));
 
   const totalPrice = items.reduce((sum, item) => {
@@ -278,12 +339,16 @@ export const CartProvider = ({ children }) => {
     <CartContext.Provider
       value={{
         items,
+        sampleItems,
         loading,
         addToCart,
+        addToSampleCart,
         removeFromCart,
+        removeFromSampleCart,
         updateQuantity,
         toggleInstallation,
         clearCart,
+        clearSampleCart,
         revalidateCart,
         totalItems,
         totalPrice,

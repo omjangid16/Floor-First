@@ -283,6 +283,7 @@ const navItems = [
   { label: "Resources", path: "/resources", dropdownKey: "Resources" },
   { label: "About us", path: "/about" },
   { label: "Contact", path: "/contact" },
+  { label: "Help", path: "/help-center" },
 ];
 
 const profileMenuItems = [
@@ -319,11 +320,8 @@ const Navbar = () => {
 
   const isActive = (path) => {
     if (path === "/") return location.pathname === "/";
-    if (path === "/resources")
-      return (
-        location.pathname.startsWith("/resources") ||
-        location.pathname.startsWith("/help-center")
-      );
+    if (path === "/help-center") return location.pathname.startsWith("/help-center");
+    if (path === "/resources") return location.pathname.startsWith("/resources");
     return location.pathname.startsWith(path.split("?")[0]);
   };
 

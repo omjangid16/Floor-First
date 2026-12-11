@@ -13,66 +13,23 @@ import {
   Plus,
   Heart,
   Share2,
-  Ruler,
-  Palette,
-  Layers,
   AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  SlidersHorizontal,
+  Package,
+  Calculator,
 } from "lucide-react";
-import { getAttributesForType } from "@/data/productAttributes";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
 import { SQFT_PER_SQM, formatSqmDisplayPrice } from "@/lib/pricing";
 import { formatMmValue, normalizeMmInput } from "@/lib/dimensions";
-
-const ATTR_ICONS = {
-  size: Ruler,
-  "slab-size": Ruler,
-  "plank-width": Ruler,
-  "plank-size": Ruler,
-  "board-size": Ruler,
-  "tile-size": Ruler,
-  format: Ruler,
-  finish: Palette,
-  surface: Palette,
-  thickness: Layers,
-  "wear-layer": Layers,
-  tone: Palette,
-  material: Layers,
-  "pile-type": Layers,
-  system: Layers,
-};
-
-const AttributeSelector = ({ label, icon: Icon, options, selected, onSelect }) => (
-  <div className="space-y-3">
-    <div className="flex items-center gap-2">
-      <Icon className="w-3.5 h-3.5 text-accent" />
-      <h3 className="text-xs font-semibold tracking-wide text-foreground uppercase">{label}</h3>
-      {selected && (
-        <span className="ml-auto text-[10px] text-accent font-medium bg-accent/10 px-2 py-0.5 rounded-full">
-          {options.find((o) => o.id === selected)?.label}
-        </span>
-      )}
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {options.map((opt) => {
-        const isSelected = selected === opt.id;
-        return (
-          <motion.button
-            key={opt.id}
-            type="button"
-            onClick={() => onSelect(opt.id)}
-            whileTap={{ scale: 0.96 }}
-            className={`relative px-3.5 py-2 rounded-xl text-xs font-medium transition-all duration-200 ${isSelected
-                ? "bg-foreground text-background shadow-md"
-                : "bg-card text-foreground border border-border hover:border-accent/40 hover:shadow-sm"
-              }`}
-          >
-            {opt.label}
-          </motion.button>
-        );
-      })}
-    </div>
-  </div>
-);
 
 const SpecItem = ({ label, value }) => (
   <div className="flex items-center justify-between py-3 border-b border-border/50 last:border-0 gap-4">
@@ -155,14 +112,27 @@ const ProductDetailView = ({
   onCopyLink,
   onAddToCart,
   onBuyNow,
+  onAddSample,
 }) => {
+  const isDesktopViewport = () => {
+    if (compactPreview || typeof window === "undefined") return false;
+    if (typeof window.matchMedia === "function") {
+      return window.matchMedia("(min-width: 1024px)").matches;
+    }
+    return window.innerWidth >= 1024;
+  };
+
   const [area, setArea] = useState(20);
   const [includeInstallation, setIncludeInstallation] = useState(false);
   const [includeUnderlay, setIncludeUnderlay] = useState(false);
   const [includeSkirting, setIncludeSkirting] = useState(false);
-  const [selections, setSelections] = useState({});
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(isDesktopViewport);
+  const [descOpen, setDescOpen] = useState(isDesktopViewport);
+  const [touchStartX, setTouchStartX] = useState(null);
+  const [pointerStartX, setPointerStartX] = useState(null);
 
   if (!product) return null;
 
@@ -209,13 +179,46 @@ const ProductDetailView = ({
     return [resolveProductImage(product, "detail")];
   })();
   const safeImageIdx = activeImageIdx < galleryUrls.length ? activeImageIdx : 0;
-  const heroImageUrl = galleryUrls[safeImageIdx] || resolveProductImage(product, "detail");
 
-  const handleSelectAttribute = (key, value) => {
-    setSelections((prev) => ({ ...prev, [key]: value }));
+  const handlePrevImage = () => {
+    setActiveImageIdx((prev) => (prev - 1 + galleryUrls.length) % galleryUrls.length);
   };
 
-  const attributes = getAttributesForType(product.type);
+  const handleNextImage = () => {
+    setActiveImageIdx((prev) => (prev + 1) % galleryUrls.length);
+  };
+
+  const handleTouchStart = (e) => {
+    setTouchStartX(e.touches?.[0]?.clientX ?? null);
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX === null || galleryUrls.length <= 1) return;
+    const endX = e.changedTouches?.[0]?.clientX;
+    if (typeof endX !== "number") return;
+    const diff = touchStartX - endX;
+    if (Math.abs(diff) > 40) {
+      if (diff > 0) handleNextImage();
+      else handlePrevImage();
+    }
+    setTouchStartX(null);
+  };
+
+  const handlePointerDown = (e) => {
+    if (galleryUrls.length <= 1 || e.pointerType === "touch") return;
+    setPointerStartX(e.clientX);
+  };
+
+  const handlePointerUp = (e) => {
+    if (pointerStartX === null || galleryUrls.length <= 1 || e.pointerType === "touch") return;
+    const diff = pointerStartX - e.clientX;
+    if (Math.abs(diff) > 40) {
+      if (diff > 0) handleNextImage();
+      else handlePrevImage();
+    }
+    setPointerStartX(null);
+  };
+
   const specRows = buildProductSpecRows(product, activeVariant);
   const displayName =
     product.websiteDisplayName ||
@@ -242,9 +245,9 @@ const ProductDetailView = ({
       >
         {displayName}
       </h1>
-      {product.description && (
-        <p className="text-sm text-muted-foreground leading-relaxed mt-3 whitespace-pre-line">
-          {product.description}
+      {product.shortDescription && (
+        <p className="text-sm text-muted-foreground leading-relaxed mt-2.5">
+          {product.shortDescription}
         </p>
       )}
 
@@ -292,6 +295,46 @@ const ProductDetailView = ({
         </div>
       )}
 
+      {/* Primary CTAs: Add to Sample Cart, Buy & Calculate Cost */}
+      <div className="mt-5 pt-4 border-t border-border/50 space-y-2.5">
+        <button
+          type="button"
+          disabled={previewMode}
+          onClick={() =>
+            !previewMode &&
+            onAddSample?.(
+              product,
+              activeVariant?.name || activeVariant?.shadeName || product.shadeName || ""
+            )
+          }
+          className="w-full py-3 rounded-xl border border-border bg-secondary/60 text-foreground font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Package className="w-4 h-4 text-accent" />
+          Add to Sample Cart
+        </button>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={!canPurchase || previewMode}
+            onClick={() => !previewMode && onBuyNow?.(product, cartAreaUnits, includeInstallation)}
+            className="gradient-accent text-accent-foreground py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            {canPurchase ? "Buy" : product.availabilityStatus}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCalculatorOpen(true)}
+            className="bg-foreground text-background py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity text-xs sm:text-sm"
+          >
+            <Calculator className="w-4 h-4" />
+            Calculate Cost
+          </button>
+        </div>
+      </div>
+
       {product.useCases?.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-4">
           {product.useCases.map((uc) => (
@@ -307,11 +350,17 @@ const ProductDetailView = ({
     </div>
   );
 
-  const renderCalculatorCard = () => (
-    <div className="bg-card rounded-2xl border border-border shadow-luxury overflow-hidden">
+  const renderCalculatorCard = (inModal = false) => (
+    <div className={inModal ? "bg-card overflow-hidden" : "bg-card rounded-2xl border border-border shadow-luxury overflow-hidden"}>
       <div className="p-3.5 sm:p-5 space-y-4 sm:space-y-5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-foreground">Cost Calculator</h3>
+        <div className={`flex items-center justify-between ${inModal ? "pr-8" : ""}`}>
+          {inModal ? (
+            <DialogTitle className="text-sm font-bold text-foreground">
+              Cost Calculator
+            </DialogTitle>
+          ) : (
+            <h3 className="text-sm font-bold text-foreground">Cost Calculator</h3>
+          )}
           <span className="text-[10px] text-muted-foreground bg-secondary px-2.5 py-1 rounded-full">
             {currency} {formatUnitRate(sqmEffectivePrice)}/sqm
           </span>
@@ -451,7 +500,12 @@ const ProductDetailView = ({
           <button
             type="button"
             disabled={!canPurchase || previewMode}
-            onClick={() => !previewMode && onAddToCart?.(product, cartAreaUnits, includeInstallation)}
+            onClick={() => {
+              if (!previewMode) {
+                onAddToCart?.(product, cartAreaUnits, includeInstallation);
+                setCalculatorOpen(false);
+              }
+            }}
             className="gradient-accent text-accent-foreground py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity text-xs disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ShoppingCart className="w-3.5 h-3.5" />{" "}
@@ -460,7 +514,12 @@ const ProductDetailView = ({
           <button
             type="button"
             disabled={!canPurchase || previewMode}
-            onClick={() => !previewMode && onBuyNow?.(product, cartAreaUnits, includeInstallation)}
+            onClick={() => {
+              if (!previewMode) {
+                setCalculatorOpen(false);
+                onBuyNow?.(product, cartAreaUnits, includeInstallation);
+              }
+            }}
             className="bg-background text-foreground py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-background/90 transition-colors text-xs disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Buy Now
@@ -490,24 +549,111 @@ const ProductDetailView = ({
   const renderSpecsCard = () => {
     if (specRows.length === 0) return null;
     return (
-      <div className="bg-card rounded-2xl border border-border p-3.5 sm:p-5 shadow-luxury">
-        <h3 className="text-sm font-bold text-foreground mb-3">Specifications</h3>
-        <div className={compactPreview ? "space-y-1" : "grid grid-cols-1 sm:grid-cols-2 gap-x-8"}>
-          <div>
-            {(compactPreview ? specRows : specRows.slice(0, Math.ceil(specRows.length / 2))).map(
-              (item) => (
-                <SpecItem key={item.label} label={item.label} value={item.value} />
-              )
+      <div className="bg-card rounded-2xl border border-border shadow-luxury overflow-hidden">
+        <button
+          type="button"
+          aria-expanded={specsOpen}
+          onClick={() => setSpecsOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-secondary/30 transition-colors"
+        >
+          <span className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="w-4 h-4" />
+            </span>
+            <span className="text-sm font-bold text-foreground">Specifications</span>
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${specsOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+        {specsOpen && (
+          <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-1 border-t border-border/50">
+            <div className={compactPreview ? "space-y-1" : "grid grid-cols-1 sm:grid-cols-2 gap-x-8"}>
+              <div>
+                {(compactPreview ? specRows : specRows.slice(0, Math.ceil(specRows.length / 2))).map(
+                  (item) => (
+                    <SpecItem key={item.label} label={item.label} value={item.value} />
+                  )
+                )}
+              </div>
+              {!compactPreview && (
+                <div>
+                  {specRows.slice(Math.ceil(specRows.length / 2)).map((item) => (
+                    <SpecItem key={item.label} label={item.label} value={item.value} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderDescriptionCard = () => {
+    const hasDescription = Boolean(
+      product.description?.trim() ||
+        product.features?.length > 0 ||
+        product.benefits?.length > 0
+    );
+    if (!hasDescription) return null;
+    return (
+      <div className="bg-card rounded-2xl border border-border shadow-luxury overflow-hidden">
+        <button
+          type="button"
+          aria-expanded={descOpen}
+          onClick={() => setDescOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-secondary/30 transition-colors"
+        >
+          <span className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4" />
+            </span>
+            <span className="text-sm font-bold text-foreground">Description</span>
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${descOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+        {descOpen && (
+          <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-3 border-t border-border/50 space-y-4">
+            {product.description && (
+              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                {product.description}
+              </p>
+            )}
+            {product.features?.length > 0 && (
+              <div>
+                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2">
+                  Key Features
+                </h4>
+                <ul className="space-y-1.5">
+                  {product.features.map((feat, idx) => (
+                    <li key={idx} className="text-xs text-muted-foreground flex items-start gap-2">
+                      <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {product.benefits?.length > 0 && (
+              <div>
+                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2">
+                  Benefits
+                </h4>
+                <ul className="space-y-1.5">
+                  {product.benefits.map((benefit, idx) => (
+                    <li key={idx} className="text-xs text-muted-foreground flex items-start gap-2">
+                      <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                      <span>{benefit}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
-          {!compactPreview && (
-            <div>
-              {specRows.slice(Math.ceil(specRows.length / 2)).map((item) => (
-                <SpecItem key={item.label} label={item.label} value={item.value} />
-              ))}
-            </div>
-          )}
-        </div>
+        )}
       </div>
     );
   };
@@ -534,20 +680,85 @@ const ProductDetailView = ({
             : "grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10"
         }
       >
-        {/* Image + Gallery + (Desktop Specs) */}
-        <div className={compactPreview ? "space-y-4" : "lg:col-span-7 space-y-5"}>
+        {/* Image + Slidable Gallery */}
+        <div className={compactPreview ? "space-y-4 min-w-0" : "lg:col-span-7 space-y-5 min-w-0"}>
           <motion.div
             initial={previewMode ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="relative rounded-2xl overflow-hidden bg-card shadow-luxury-lg group"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            className={`relative w-full rounded-2xl overflow-hidden bg-card shadow-luxury-lg select-none ${
+              galleryUrls.length > 1 ? "cursor-grab active:cursor-grabbing" : ""
+            }`}
           >
-            <img
-              src={heroImageUrl}
-              alt={displayName || "Product"}
-              className={`w-full ${compactPreview ? "h-[220px] sm:h-[260px]" : "h-[240px] sm:h-[360px] lg:h-[500px]"
-                } object-cover transition-transform duration-700 group-hover:scale-[1.02]`}
-            />
+            <div className="w-full overflow-hidden">
+              <div
+                className="flex w-full transition-transform duration-300 ease-out"
+                style={{ transform: `translate3d(-${safeImageIdx * 100}%, 0, 0)` }}
+              >
+                {galleryUrls.map((url, idx) => (
+                  <div key={`${url}-${idx}`} className="w-full min-w-full flex-none overflow-hidden">
+                    <img
+                      src={url}
+                      draggable={false}
+                      alt={
+                        idx === safeImageIdx
+                          ? displayName || "Product"
+                          : `${displayName || "Product"} - view ${idx + 1}`
+                      }
+                      className={`block w-full ${compactPreview ? "h-[220px] sm:h-[260px]" : "h-[240px] sm:h-[360px] lg:h-[500px]"
+                        } object-cover object-center`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {galleryUrls.length > 1 && (
+              <>
+                {!compactPreview && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePrevImage}
+                      aria-label="Previous image"
+                      className="hidden lg:flex absolute left-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-card/85 backdrop-blur-md items-center justify-center shadow-lg hover:bg-card transition-colors"
+                    >
+                      <ChevronLeft className="w-5 h-5 text-foreground" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextImage}
+                      aria-label="Next image"
+                      className="hidden lg:flex absolute right-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-card/85 backdrop-blur-md items-center justify-center shadow-lg hover:bg-card transition-colors"
+                    >
+                      <ChevronRight className="w-5 h-5 text-foreground" />
+                    </button>
+                  </>
+                )}
+                <div className="absolute bottom-12 sm:bottom-14 inset-x-0 z-10 flex items-center justify-center gap-1">
+                  {galleryUrls.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveImageIdx(idx)}
+                      aria-label={`Go to image ${idx + 1}`}
+                      className={`h-1.5 rounded-full transition-all ${
+                        safeImageIdx === idx
+                          ? "w-3 bg-white shadow-sm"
+                          : "w-1.5 bg-white/55 hover:bg-white/85"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="absolute top-4 left-4 z-10 bg-black/55 backdrop-blur-md text-white text-[11px] font-semibold px-2.5 py-1 rounded-full">
+                  {safeImageIdx + 1} / {galleryUrls.length}
+                </span>
+              </>
+            )}
             {!previewMode && (
               <div className="absolute top-4 right-4 flex gap-2">
                 <button
@@ -573,7 +784,9 @@ const ProductDetailView = ({
             )}
 
             {product.badge && (
-              <div className="absolute top-4 left-4 flex gap-2">
+              <div
+                className={`absolute ${galleryUrls.length > 1 ? "top-12" : "top-4"} left-4 flex gap-2 z-10`}
+              >
                 <span className="gradient-accent text-accent-foreground text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest shadow-lg">
                   {product.badge}
                 </span>
@@ -598,29 +811,9 @@ const ProductDetailView = ({
               </div>
             </div>
           </motion.div>
-
-          {/* Thumbnail Strip */}
-          {galleryUrls.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {galleryUrls.map((url, idx) => (
-                <button
-                  key={`${url}-${idx}`}
-                  type="button"
-                  onClick={() => setActiveImageIdx(idx)}
-                  aria-label={`View image ${idx + 1}`}
-                  className={`w-20 h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${safeImageIdx === idx ? "border-accent shadow-md" : "border-border opacity-75"
-                    }`}
-                >
-                  <img src={url} alt="" className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-
-          {!compactPreview && renderSpecsCard()}
         </div>
 
-        {/* Info + Calculator (+ Compact Specs) */}
+        {/* Info Card */}
         <div className={compactPreview ? "space-y-4" : "lg:col-span-5"}>
           <div
             className={
@@ -630,29 +823,30 @@ const ProductDetailView = ({
             }
           >
             {renderInfoCard()}
-
-            {attributes.length > 0 && !compactPreview && (
-              <div className="bg-card rounded-2xl border border-border p-3.5 sm:p-5 shadow-luxury space-y-4 sm:space-y-5">
-                <h3 className="text-sm font-bold text-foreground">Select Options</h3>
-                {attributes.map((attr) => (
-                  <AttributeSelector
-                    key={attr.key}
-                    label={attr.label}
-                    icon={ATTR_ICONS[attr.key] || Layers}
-                    options={attr.options}
-                    selected={selections[attr.key] || null}
-                    onSelect={(val) => handleSelectAttribute(attr.key, val)}
-                  />
-                ))}
-              </div>
-            )}
-
-            {renderCalculatorCard()}
-
-            {compactPreview && renderSpecsCard()}
           </div>
         </div>
       </div>
+
+      {/* Collapsible Specifications & Description */}
+      {(specRows.length > 0 ||
+        product.description?.trim() ||
+        product.features?.length > 0 ||
+        product.benefits?.length > 0) && (
+        <div className={compactPreview ? "space-y-3 mt-4" : "space-y-4 mt-8"}>
+          {renderSpecsCard()}
+          {renderDescriptionCard()}
+        </div>
+      )}
+
+      {/* Cost Calculator Modal Popup */}
+      <Dialog open={calculatorOpen} onOpenChange={setCalculatorOpen}>
+        <DialogContent className="p-0 overflow-hidden max-w-md border border-border rounded-2xl bg-card gap-0">
+          <DialogDescription className="sr-only">
+            Calculate flooring coverage area, installation, underlay, and skirting costs.
+          </DialogDescription>
+          {renderCalculatorCard(true)}
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

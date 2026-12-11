@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -6,6 +6,7 @@ import {
   ShoppingCart,
   SlidersHorizontal,
   X,
+  ChevronLeft,
   ChevronRight,
   Shield,
   Award,
@@ -15,7 +16,6 @@ import {
 import { flooringTypes } from "@/data/products";
 import { useCart } from "@/contexts/CartContext";
 import { useToast } from "@/hooks/use-toast";
-import ShadeSelector from "@/components/ShadeSelector";
 import SearchAutocomplete from "@/components/SearchAutocomplete";
 import ProductCard from "@/components/ProductCard";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -52,12 +52,14 @@ const Products = () => {
   const [selectedType, setSelectedType] = useState(typeFilter);
   const [selectedSub, setSelectedSub] = useState(subFilter);
   const [sortBy, setSortBy] = useState("popular");
-  const [selectedShade, setSelectedShade] = useState(null);
   const [selectedTraffic, setSelectedTraffic] = useState("");
   const [selectedSpace, setSelectedSpace] = useState(spaceFilter);
   const [selectedBudget, setSelectedBudget] = useState(budgetFilter);
   const [showFilters, setShowFilters] = useState(false);
   const [previewProduct, setPreviewProduct] = useState(null);
+  const typeChipsRef = useRef(null);
+  const [canScrollTypesLeft, setCanScrollTypesLeft] = useState(false);
+  const [canScrollTypesRight, setCanScrollTypesRight] = useState(false);
 
   const { addToCart } = useCart();
   const { toast } = useToast();
@@ -112,7 +114,6 @@ const Products = () => {
     type: selectedType,
     sub: selectedSub,
     space: selectedSpace,
-    shade: selectedShade || "",
     traffic: selectedTraffic,
     budget: selectedBudget,
     search: debouncedSearch,
@@ -124,11 +125,36 @@ const Products = () => {
     return Array.isArray(productsData) ? productsData : productsData?.products || [];
   }, [productsData]);
 
-  const activeType = dynamicTypes.find((t) => t.id === selectedType);
+  const updateTypeScrollButtons = useCallback(() => {
+    const el = typeChipsRef.current;
+    if (!el) return;
+    setCanScrollTypesLeft(el.scrollLeft > 4);
+    setCanScrollTypesRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
 
-  const handleShadeSelect = (shade) => {
-    setSelectedShade(selectedShade === shade.id ? null : shade.id);
+  useEffect(() => {
+    updateTypeScrollButtons();
+    const rafId = requestAnimationFrame(updateTypeScrollButtons);
+    window.addEventListener("resize", updateTypeScrollButtons);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", updateTypeScrollButtons);
+    };
+  }, [dynamicTypes.length, updateTypeScrollButtons]);
+
+  const scrollTypeChips = (direction) => {
+    const el = typeChipsRef.current;
+    if (!el) return;
+    const offset = direction * 280;
+    if (typeof el.scrollBy === "function") {
+      el.scrollBy({ left: offset, behavior: "smooth" });
+    } else {
+      el.scrollLeft += offset;
+    }
+    updateTypeScrollButtons();
   };
+
+  const activeType = dynamicTypes.find((t) => t.id === selectedType);
 
   const handleAddToCart = (product) => {
     if (!product.inStock || product.availabilityStatus === "Out of Stock" || product.isDiscontinued) {
@@ -147,7 +173,6 @@ const Products = () => {
   };
 
   const activeFilterCount = [
-    selectedShade,
     selectedTraffic,
     selectedSpace,
     selectedSub,
@@ -155,7 +180,6 @@ const Products = () => {
   ].filter(Boolean).length;
 
   const clearFilters = () => {
-    setSelectedShade(null);
     setSelectedTraffic("");
     setSelectedSpace("");
     setSelectedSub("");
@@ -205,42 +229,68 @@ const Products = () => {
       </section>
 
       {/* Type Chips */}
-      <div className="container-luxury pt-5 pb-2">
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2 -mx-1 px-1">
-          <button
-            onClick={() => {
-              setSelectedType("");
-              setSelectedSub("");
-            }}
-            className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
-              !selectedType
-                ? "bg-foreground text-background shadow-md"
-                : "bg-card text-foreground border border-border hover:border-accent/40"
-            }`}
-          >
-            All
-          </button>
-          {dynamicTypes.map((t) => (
+      <div className="container-luxury pt-5 pb-4">
+        <div className="flex items-center gap-2">
+          {canScrollTypesLeft && (
             <button
-              key={t.id}
+              type="button"
+              onClick={() => scrollTypeChips(-1)}
+              aria-label="Scroll flooring types left"
+              className="hidden sm:flex shrink-0 w-8 h-8 rounded-full bg-card border border-border shadow-sm items-center justify-center text-foreground hover:border-accent/50 hover:text-accent transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )}
+          <div
+            ref={typeChipsRef}
+            onScroll={updateTypeScrollButtons}
+            className="flex-1 min-w-0 flex gap-2 overflow-x-auto scrollbar-hide py-0.5 scroll-smooth"
+          >
+            <button
               onClick={() => {
-                setSelectedType(selectedType === t.id ? "" : t.id);
+                setSelectedType("");
                 setSelectedSub("");
               }}
-              className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                selectedType === t.id
+              className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+                !selectedType
                   ? "bg-foreground text-background shadow-md"
                   : "bg-card text-foreground border border-border hover:border-accent/40"
               }`}
             >
-              <img
-                src={t.image || TYPE_IMAGES[t.id] || TYPE_IMAGES.tile}
-                alt={t.name}
-                className="w-6 h-6 rounded-lg object-cover"
-              />
-              {t.name}
+              All
             </button>
-          ))}
+            {dynamicTypes.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setSelectedType(selectedType === t.id ? "" : t.id);
+                  setSelectedSub("");
+                }}
+                className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  selectedType === t.id
+                    ? "bg-foreground text-background shadow-md"
+                    : "bg-card text-foreground border border-border hover:border-accent/40"
+                }`}
+              >
+                <img
+                  src={t.image || TYPE_IMAGES[t.id] || TYPE_IMAGES.tile}
+                  alt={t.name}
+                  className="w-6 h-6 rounded-lg object-cover"
+                />
+                {t.name}
+              </button>
+            ))}
+          </div>
+          {canScrollTypesRight && (
+            <button
+              type="button"
+              onClick={() => scrollTypeChips(1)}
+              aria-label="Scroll flooring types right"
+              className="flex shrink-0 w-8 h-8 rounded-full bg-card border border-border shadow-sm items-center justify-center text-foreground hover:border-accent/50 hover:text-accent transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -361,13 +411,6 @@ const Products = () => {
                       </button>
                     ))}
                   </div>
-                </div>
-
-                <div>
-                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                    Shade
-                  </p>
-                  <ShadeSelector selectedShade={selectedShade} onSelect={handleShadeSelect} compact />
                 </div>
               </div>
             </motion.div>

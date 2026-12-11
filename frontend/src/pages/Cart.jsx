@@ -11,6 +11,7 @@ import {
   CheckCircle,
   AlertTriangle,
   RefreshCw,
+  Package,
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,7 +22,9 @@ import { resolveProductImage, formatProductPrice } from "@/hooks/useCatalog";
 const Cart = () => {
   const {
     items,
+    sampleItems,
     removeFromCart,
+    removeFromSampleCart,
     updateQuantity,
     toggleInstallation,
     clearCart,
@@ -179,7 +182,7 @@ const Cart = () => {
     );
   }
 
-  if (items.length === 0) {
+  if (items.length === 0 && sampleItems.length === 0) {
     return (
       <main className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -341,9 +344,61 @@ const Cart = () => {
                   </motion.div>
                 );
               })}
+
+              {sampleItems.length > 0 && (
+                <div className="bg-card rounded-xl border border-border p-6 shadow-luxury space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Package className="w-4 h-4 text-accent" />
+                      <h2 className="font-display font-bold text-foreground text-base">
+                        Sample Cart ({sampleItems.length})
+                      </h2>
+                    </div>
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-accent/10 text-accent">
+                      Complimentary Material Samples
+                    </span>
+                  </div>
+                  <div className="divide-y divide-border">
+                    {sampleItems.map((sample) => (
+                      <div
+                        key={sample.id || sample.product?.id}
+                        className="py-3 first:pt-0 last:pb-0 flex items-center gap-4"
+                      >
+                        <div className="w-16 h-16 rounded-lg bg-secondary shrink-0 overflow-hidden">
+                          <img
+                            src={resolveProductImage(sample.product)}
+                            alt={sample.product?.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <Link
+                            to={`/products/${sample.product?.id}`}
+                            className="font-display font-bold text-sm text-foreground hover:text-accent transition-colors block truncate"
+                          >
+                            {sample.product?.websiteDisplayName || sample.product?.name}
+                          </Link>
+                          <p className="text-xs text-muted-foreground font-body">
+                            {sample.product?.category}
+                            {sample.variantLabel ? ` · ${sample.variantLabel}` : ""}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => removeFromSampleCart(sample.id || sample.product?.id)}
+                          className="p-2 text-muted-foreground hover:text-destructive transition-colors"
+                          aria-label="Remove sample item"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Order Summary */}
+            {items.length > 0 ? (
             <div className="bg-card rounded-xl border border-border p-6 shadow-luxury h-fit sticky top-28">
               <h3 className="font-display font-bold text-foreground text-lg mb-4">
                 Order Summary
@@ -401,6 +456,25 @@ const Cart = () => {
                 {checkingOut ? "Verifying Availability..." : "Proceed to Checkout"}
               </button>
             </div>
+            ) : (
+            <div className="bg-card rounded-xl border border-border p-6 shadow-luxury h-fit sticky top-28 space-y-4">
+              <div className="flex items-center gap-2">
+                <Package className="w-5 h-5 text-accent" />
+                <h3 className="font-display font-bold text-foreground text-lg">
+                  Sample Summary
+                </h3>
+              </div>
+              <p className="text-sm text-muted-foreground font-body">
+                {sampleItems.length} product {sampleItems.length === 1 ? "sample" : "samples"} selected for physical inspection.
+              </p>
+              <Link
+                to="/calculator"
+                className="w-full gradient-accent text-accent-foreground py-3 rounded-lg font-body font-bold text-center block hover:opacity-90 transition-opacity"
+              >
+                Schedule Sample Delivery
+              </Link>
+            </div>
+            )}
           </div>
         )}
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Menu, Search, ShoppingCart, X, Home, Grid3X3, Wrench, Calculator, Compass, Briefcase, BookOpen, Info, Phone, User, ChevronRight } from "lucide-react";
+import { Menu, Search, ShoppingCart, X, Home, Grid3X3, Wrench, Calculator, Compass, Briefcase, BookOpen, Info, Phone, HelpCircle, User, ChevronRight } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { motion, AnimatePresence } from "framer-motion";
 import floorFirstLogo from "@/assets/floorfirst_logo_final.svg";
@@ -41,6 +41,10 @@ const menuItems = [{
   label: "Contact",
   path: "/contact",
   icon: Phone
+}, {
+  label: "Help",
+  path: "/help-center",
+  icon: HelpCircle
 }];
 const MobileHeader = () => {
   const [menuOpen, setMenuOpen] = useState(false);

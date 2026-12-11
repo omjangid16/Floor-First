@@ -199,7 +199,11 @@ describe("Calculator square-meter defaults and bounds (min 20, max 500)", () => 
       </MemoryRouter>
     );
 
-    expect(screen.getByText("Cost Calculator")).toBeInTheDocument();
+    // Open Cost Calculator popup modal
+    expect(screen.queryByRole("heading", { name: "Cost Calculator" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /calculate cost/i }));
+
+    expect(screen.getByRole("heading", { name: "Cost Calculator" })).toBeInTheDocument();
     expect(screen.getAllByText("20 sqm").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("500 sqm")).toBeInTheDocument();
     const slider = screen.getByRole("slider");

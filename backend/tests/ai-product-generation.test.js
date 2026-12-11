@@ -114,7 +114,7 @@ describe("AI-Powered Product Description & Image Generation API", () => {
       if (url && url.startsWith("/uploads/ai-")) {
         const filePath = path.join(UPLOADS_DIR, path.basename(url));
         if (fs.existsSync(filePath)) {
-          await fs.promises.unlink(filePath).catch(() => {});
+          await fs.promises.unlink(filePath).catch(() => { });
         }
       }
     }

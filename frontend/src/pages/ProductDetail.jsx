@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { flooringTypes } from "@/data/products";
@@ -9,29 +9,48 @@ import { useToast } from "@/hooks/use-toast";
 import {
   useProductQuery,
   useProductsQuery,
-  resolveProductImage,
   formatProductPrice,
 } from "@/hooks/useCatalog";
 import ProductDetailView from "@/components/ProductDetailView";
+import ProductCard from "@/components/ProductCard";
 
 const ProductDetail = () => {
   const { id } = useParams();
-  const { addToCart } = useCart();
+  const { addToCart, addToSampleCart } = useCart();
   const { user } = useAuth();
   const { isSaved, toggle: toggleWishlist } = useWishlist();
   const navigate = useNavigate();
   const { toast } = useToast();
 
   const { data: product, isLoading, isError } = useProductQuery(id);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [id]);
   const { data: relatedData } = useProductsQuery(
     { type: product?.type || "", limit: 8 },
     { enabled: Boolean(product?.type) }
   );
+  const { data: fallbackRelatedData } = useProductsQuery(
+    { limit: 8 },
+    { enabled: Boolean(product?.id) }
+  );
 
   const related = useMemo(() => {
-    const list = Array.isArray(relatedData) ? relatedData : relatedData?.products || [];
-    return list.filter((p) => p.id !== product?.id).slice(0, 4);
-  }, [relatedData, product?.id]);
+    const primary = Array.isArray(relatedData) ? relatedData : relatedData?.products || [];
+    const fallback = Array.isArray(fallbackRelatedData)
+      ? fallbackRelatedData
+      : fallbackRelatedData?.products || [];
+    const seen = new Set([product?.id]);
+    const merged = [];
+    for (const item of [...primary, ...fallback]) {
+      if (!item?.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push(item);
+      if (merged.length >= 4) break;
+    }
+    return merged;
+  }, [relatedData, fallbackRelatedData, product?.id]);
 
   if (isLoading) {
     return (
@@ -60,15 +79,23 @@ const ProductDetail = () => {
     );
   }
 
-  const { unit: priceUnit } = formatProductPrice(product);
   const floorType = flooringTypes.find((t) => t.id === product.type);
   const savedInWishlist = isSaved(product.id);
 
-  const handleAddToCart = (prod, area, includeInstallation) => {
+  const handleAddToCart = (prod, area = 20, includeInstallation = false) => {
+    const { unit: targetUnit } = formatProductPrice(prod);
     addToCart(prod, area, includeInstallation);
     toast({
       title: "Added to Cart",
-      description: `${prod.name} (${area} ${priceUnit}) added to your cart.`,
+      description: `${prod.name} (${area} ${targetUnit}) added to your cart.`,
+    });
+  };
+
+  const handleAddSample = (prod, variantLabel = "") => {
+    addToSampleCart(prod, variantLabel);
+    toast({
+      title: "Sample Added to Cart",
+      description: `${prod.websiteDisplayName || prod.name}${variantLabel ? ` (${variantLabel})` : ""} sample added to your sample cart.`,
     });
   };
 
@@ -127,12 +154,14 @@ const ProductDetail = () => {
 
       <div className="container-luxury">
         <ProductDetailView
+          key={product.id}
           product={product}
           savedInWishlist={savedInWishlist}
           onToggleWishlist={handleWishlistClick}
           onCopyLink={handleCopyLink}
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}
+          onAddSample={handleAddSample}
         />
 
         {/* Related Products */}
@@ -141,43 +170,21 @@ const ProductDetail = () => {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-bold text-foreground">You May Also Like</h2>
               <Link
-                to={`/products?type=${product.type}`}
+                to={product.type ? `/products?type=${product.type}` : "/products"}
                 className="text-xs text-accent font-medium hover:underline flex items-center gap-1"
               >
                 View All <ChevronRight className="w-3 h-3" />
               </Link>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
-              {related.map((p) => {
-                const relPrice = formatProductPrice(p);
-                return (
-                  <Link
-                    key={p.id}
-                    to={`/products/${p.id}`}
-                    className="group bg-card rounded-2xl overflow-hidden shadow-luxury hover-lift border border-border"
-                  >
-                    <div className="h-32 lg:h-40 overflow-hidden">
-                      <img
-                        src={resolveProductImage(p, "detail")}
-                        alt={p.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                    </div>
-                    <div className="p-3">
-                      <p className="text-[9px] text-accent font-bold uppercase tracking-wider mb-0.5">
-                        {p.category}
-                      </p>
-                      <h3 className="text-xs font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug">
-                        {p.name}
-                      </h3>
-                      <p className="text-xs font-bold text-foreground mt-2">
-                        {relPrice.currency} {relPrice.price}
-                        <span className="text-muted-foreground font-normal">/{relPrice.unit}</span>
-                      </p>
-                    </div>
-                  </Link>
-                );
-              })}
+              {related.map((p, idx) => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  index={idx}
+                  onAddToCart={(prod) => handleAddToCart(prod, 20, false)}
+                />
+              ))}
             </div>
           </div>
         )}
